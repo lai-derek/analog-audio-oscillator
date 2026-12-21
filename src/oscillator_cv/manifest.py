@@ -13,8 +13,8 @@ VALID_STATUSES = {"valid", "occluded", "ambiguous", "rejected"}
 
 
 def capture_rows(session_count: int = 3) -> list[dict[str, Any]]:
-    if session_count not in (3, 6):
-        raise ValueError("capture plan must contain 3 or 6 sessions")
+    if session_count != 3:
+        raise ValueError("capture plan must contain 3 sessions")
     rows: list[dict[str, Any]] = []
     sequence = 1
     for session_index in range(1, session_count + 1):
@@ -95,12 +95,11 @@ def validate_capture_plan(rows: list[dict[str, Any]], require_complete: bool = T
             raise ValueError(f"session {session} must belong to one split")
         session_splits[session] = split
     if require_complete:
-        if len(rows) not in (120, 240):
-            raise ValueError(f"capture plan must contain 120 or 240 rows, found {len(rows)}")
+        if len(rows) != 120:
+            raise ValueError(f"capture plan must contain 120 rows, found {len(rows)}")
         sessions = {str(row["session_id"]) for row in rows}
-        session_count = len(rows) // 40
-        if sessions != {f"s{i:02d}" for i in range(1, session_count + 1)}:
-            raise ValueError(f"capture plan must contain sessions s01-s{session_count:02d}, found {sorted(sessions)}")
+        if sessions != {"s01", "s02", "s03"}:
+            raise ValueError(f"capture plan must contain sessions s01-s03, found {sorted(sessions)}")
         for session in sessions:
             session_rows = [row for row in rows if row["session_id"] == session]
             observed = {

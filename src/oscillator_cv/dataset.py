@@ -5,6 +5,7 @@ import random
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 import torch
 from PIL import Image, ImageDraw
@@ -59,8 +60,124 @@ def _target_dict(
     }
 
 
+def apply_affine_and_points(
+    rgb: np.ndarray,
+    points: dict[str, tuple[float, float]],
+    angle_deg: float,
+    scale: float,
+    dx: float,
+    dy: float,
+    border_value: tuple[int, int, int] | None = None,
+) -> tuple[np.ndarray, dict[str, tuple[float, float]]]:
+    """Warp RGB image and transform keypoint coordinates with the exact same affine matrix."""
+    height, width = rgb.shape[:2]
+    matrix = cv2.getRotationMatrix2D((width / 2.0, height / 2.0), angle_deg, scale)
+    matrix[0, 2] += dx
+    matrix[1, 2] += dy
+    if border_value is None:
+        warped = cv2.warpAffine(
+            rgb, matrix, (width, height), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101
+        )
+    else:
+        warped = cv2.warpAffine(
+            rgb,
+            matrix,
+            (width, height),
+            flags=cv2.INTER_LINEAR,
+            borderMode=cv2.BORDER_CONSTANT,
+            borderValue=border_value,
+        )
+    transformed = {
+        key: (
+            float(matrix[0, 0] * px + matrix[0, 1] * py + matrix[0, 2]),
+            float(matrix[1, 0] * px + matrix[1, 1] * py + matrix[1, 2]),
+        )
+        for key, (px, py) in points.items()
+    }
+    return warped, transformed
+
+
+def _points_within_bounds(points: dict[str, tuple[float, float]], width: int, height: int) -> bool:
+    for key, (px, py) in points.items():
+        margin = 16.0 if key in ("pot_center", "pot_tip") else 4.0
+        if not (margin <= px <= width - 1.0 - margin and margin <= py <= height - 1.0 - margin):
+            return False
+    return True
+
+
+def _augment_training_sample(
+    rgb: np.ndarray,
+    points: dict[str, tuple[float, float]],
+    rng: random.Random,
+    np_rng: np.random.Generator,
+) -> tuple[np.ndarray, dict[str, tuple[float, float]]]:
+    """Apply realistic geometric and lighting perturbations for single-session training."""
+    height, width = rgb.shape[:2]
+    warped = rgb
+    transformed = dict(points)
+    for _ in range(10):
+        angle_deg = rng.uniform(-8.0, 8.0)
+        scale = rng.uniform(0.80, 1.08)
+        dx = rng.uniform(-48.0, 48.0)
+        dy = rng.uniform(-48.0, 48.0)
+        border = None
+        if rng.random() < 0.6:
+            base = rng.randint(25, 220)
+            border = (
+                max(0, min(255, base + rng.randint(-12, 12))),
+                max(0, min(255, base + rng.randint(-12, 12))),
+                max(0, min(255, base + rng.randint(-12, 12))),
+            )
+        candidate_img, candidate_pts = apply_affine_and_points(
+            rgb, points, angle_deg, scale, dx, dy, border_value=border
+        )
+        if _points_within_bounds(candidate_pts, width, height):
+            warped, transformed = candidate_img, candidate_pts
+            break
+
+    if rng.random() < 0.4:
+        ksize = rng.choice((3, 5))
+        warped = cv2.GaussianBlur(warped, (ksize, ksize), sigmaX=rng.uniform(0.4, 1.1))
+
+    arr = warped.astype(np.float32) / 255.0
+    gamma = rng.uniform(0.75, 1.35)
+    arr = np.power(np.clip(arr, 1e-4, 1.0), gamma)
+
+    contrast = rng.uniform(0.75, 1.25)
+    brightness = rng.uniform(-0.10, 0.10)
+    channel_gains = np.array([rng.uniform(0.92, 1.08) for _ in range(3)], dtype=np.float32).reshape(1, 1, 3)
+    arr = (arr - 0.5) * contrast + 0.5 + brightness
+    arr = arr * channel_gains
+
+    if rng.random() < 0.7:
+        yy, xx = np.mgrid[0:height, 0:width].astype(np.float32)
+        theta = rng.uniform(0.0, 2.0 * math.pi)
+        proj = ((xx - width / 2.0) * math.cos(theta) + (yy - height / 2.0) * math.sin(theta)) / max(width, height)
+        offset = rng.uniform(-0.25, 0.25)
+        steepness = rng.uniform(2.5, 8.0)
+        mask = 1.0 / (1.0 + np.exp(-steepness * (proj - offset)))
+        shadow_low = rng.uniform(0.42, 0.80)
+        shadow_high = rng.uniform(0.95, 1.08)
+        shade = (shadow_low + (shadow_high - shadow_low) * mask).astype(np.float32)[:, :, None]
+        arr = arr * shade
+
+    if rng.random() < 0.5:
+        sigma = rng.uniform(0.005, 0.022)
+        arr = arr + np_rng.normal(0.0, sigma, size=arr.shape).astype(np.float32)
+
+    arr = np.clip(arr, 0.0, 1.0)
+    return (arr * 255.0).round().astype(np.uint8), transformed
+
+
 class AnnotatedImageDataset(Dataset[tuple[torch.Tensor, dict[str, torch.Tensor], str]]):
-    def __init__(self, manifest_path: Path, annotations_path: Path, split: str | None = None) -> None:
+    def __init__(
+        self,
+        manifest_path: Path,
+        annotations_path: Path,
+        split: str | None = None,
+        augment: bool = False,
+        augment_seed: int = 11,
+    ) -> None:
         payload = read_dataset_manifest(manifest_path)
         annotations = read_annotations(annotations_path)
         records = []
@@ -74,6 +191,9 @@ class AnnotatedImageDataset(Dataset[tuple[torch.Tensor, dict[str, torch.Tensor],
         if not records:
             raise ValueError("no valid annotated images matched the requested split")
         self.records = records
+        self.augment = augment
+        self._rng = random.Random(augment_seed)
+        self._np_rng = np.random.default_rng(augment_seed)
 
     def __len__(self) -> int:
         return len(self.records)
@@ -82,14 +202,24 @@ class AnnotatedImageDataset(Dataset[tuple[torch.Tensor, dict[str, torch.Tensor],
         record, annotation = self.records[index]
         with Image.open(record["working_path"]) as source:
             image = source.convert("RGB")
-        image_tensor = torch.from_numpy(pil_to_tensor_array(image).copy())
+        points = {
+            "axis_tail": tuple(float(v) for v in annotation["axis_tail"]),
+            "axis_head": tuple(float(v) for v in annotation["axis_head"]),
+            "pot_center": tuple(float(v) for v in annotation["pot_center"]),
+            "pot_tip": tuple(float(v) for v in annotation["pot_tip"]),
+        }
+        if self.augment:
+            rgb_aug, points = _augment_training_sample(np.asarray(image), points, self._rng, self._np_rng)
+            image_tensor = torch.from_numpy(rgb_aug.astype(np.float32).transpose(2, 0, 1) / 255.0)
+        else:
+            image_tensor = torch.from_numpy(pil_to_tensor_array(image).copy())
         target = _target_dict(
             image.width,
             image.height,
-            tuple(annotation["axis_tail"]),
-            tuple(annotation["axis_head"]),
-            tuple(annotation["pot_center"]),
-            tuple(annotation["pot_tip"]),
+            points["axis_tail"],
+            points["axis_head"],
+            points["pot_center"],
+            points["pot_tip"],
             (int(annotation["s_left_on"]), int(annotation["s_right_on"])),
         )
         return image_tensor, target, record["image_id"]
