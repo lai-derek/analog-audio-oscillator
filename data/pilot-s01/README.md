@@ -1,53 +1,38 @@
-# First annotated capture session (s01)
+# Committed `s01` sample (576 × 768)
 
-This package contains the 40 processed photographs and manual labels used for the
-first real-photo CNN experiments. All images belong to the **training split**.
-There is no held-out validation or test data in this package.
+This folder is the small `576 × 768` processed sample of session `s01` committed
+directly in Git so tests and overlay inspection work without downloading the
+full release archive. All 40 images belong to the **training split**.
+
+For the full three-session dataset (including full-resolution
+originals for `s01`, `s02`, and `s03`, plus `calibration/` and `label-repeat/`),
+download `oscillator-cv-dataset-v1.zip` from GitHub Release
+[`cnn-v1`](https://github.com/derek-l8/vision-configured-analog-oscillator/releases/tag/cnn-v1).
 
 ## Contents
 
-- `images/`: 40 RGB JPEGs, each 576 × 768 pixels.
-- `manifest.json`: image identities, capture targets, switch states, and paths.
+- `images/`: 40 RGB JPEGs, each `576 × 768` pixels (about 7.4 MB total).
+- `manifest.json`: image IDs, capture targets, switch states, and relative paths.
 - `annotations.json`: manual board-axis, potentiometer-center, and pointer-tip labels.
 
-The session covers ten requested pot positions (45°–315°, every 30°), each with
-all four switch configurations. Requested angles are approximate capture targets,
-not measured dial positions or resistance. Actual labeled angle is derived from
-the center/tip points and board axis.
-
-Labels use working-image pixels: x increases right, y increases down. The board
-axis runs from `axis_tail` near the buzzer to `axis_head` near the power module.
-`S_LEFT` and `S_RIGHT` name the switches in the portrait view; 1 means ON
-(actuator toward the power module), and 0 means OFF.
+Labels use working-image pixels: `x` increases right, `y` increases down. The
+board axis runs from `axis_tail` (buzzer end) to `axis_head` (power-module end).
+`S_LEFT` and `S_RIGHT` name the switches in portrait view; `1` is ON (toward the
+power module) and `0` is OFF (toward the buzzer).
 
 ## Image preparation and privacy
 
-The working images were normalized to portrait and resized before training.
-These public copies preserve their decoded RGB pixels exactly; JPEG application
-and comment segments, including EXIF, XMP, IPTC, and ICC metadata, were removed
-without recompression. Full-resolution originals remain private and unchanged.
-The image backgrounds were also visually reviewed.
+Working images were normalized to portrait and resized before training. These
+copies preserve decoded RGB pixels exactly; JPEG application and comment
+segments (EXIF, XMP, IPTC, ICC) were removed without recompression.
 
-The original manual labels are retained, including their annotation-method field.
-They were refined using original-resolution zoom and expressed in working-image
-coordinates. Full-resolution zoom is not available from this public package.
+Original manual labels were clicked in original-resolution zoom
+(`original-resolution-zoom-v1`) and stored in working-image coordinates. Both
+manifest paths point to the `576 × 768` image relative to the manifest's
+directory, so its transform is identity.
 
-Both manifest paths point to the published processed image, relative to the
-manifest's directory. Its transform is therefore identity, not the earlier
-full-resolution-to-working resize. Moving the whole package preserves its paths.
+## Inspect or read more
 
-## Inspect or run the package
-
-The [verification guide](../../docs/verification.md#computer-vision-evidence)
-contains environment setup, label-overlay inspection, and optional training,
-evaluation, and prediction commands using only these published files.
-Checkpoints and generated run outputs are not included. The
-[experiment history](../../docs/cv-experiments.md) records the earlier training
-budgets and results.
-
-## Limits
-
-These photos come from one setup, with similar lighting/background and a narrow
-board-rotation range. Results on them measure fit to the supplied labels, not
-generalization, calibrated confidence, or physical measurement accuracy.
-Independent sessions and angle-to-resistance calibration are still needed.
+- Inspect label overlays and run tests: [Verification guide](../../docs/verification.md#inspect-the-committed-s01-sample).
+- Full CV pipeline, results, and JSON contract: [Computer vision](../../docs/computer-vision.md).
+- Capture protocol and release dataset layout: [Dataset protocol](../README.md).

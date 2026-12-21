@@ -87,13 +87,13 @@ AI coding assistance.
 The first 40-photo session exposed background-dominated heatmap loss, a
 small-batch normalization mismatch, and lost switch-position information.
 Spatial heatmap loss, GroupNorm, and a spatial switch head improved the fit;
-the [experiment history](docs/cv-experiments.md) records the runs and results.
+the [computer-vision documentation](docs/computer-vision.md) records the final pipeline and results.
 Evaluation so far reuses training photographs; performance on an independent
 capture session remains unknown. Trained weights are not published yet.
 
 The [published training session](data/pilot-s01/README.md) contains all 40 processed
 photos and manual labels. [Verification](docs/verification.md#computer-vision-evidence)
-covers inspecting them and running the code. [Architecture and development](docs/computer-vision-plan.md)
+covers inspecting them and running the code. [Computer vision](docs/computer-vision.md)
 and the [capture protocol](data/README.md) provide the technical details.
 
 ## Remaining work

@@ -265,8 +265,10 @@ def summarize_repeatability(
 
 def report_label_repeat(session_path: Path, evaluation_path: Path | None = None) -> dict[str, Any]:
     session = json.loads(session_path.read_text(encoding="utf-8"))
-    annotations = read_annotations(Path(session["annotations"]))
-    records = {r["image_id"]: r for r in read_dataset_manifest(Path(session["manifest"]))["images"]}
+    # Published sessions store paths relative to the session file, not the caller's cwd.
+    base = session_path.resolve().parent
+    annotations = read_annotations(base / session["annotations"])
+    records = {r["image_id"]: r for r in read_dataset_manifest(base / session["manifest"])["images"]}
     scales = {records[i]["transform"]["scale"] for i in session["image_ids"] if i in records}
     evaluation = json.loads(evaluation_path.read_text(encoding="utf-8")) if evaluation_path else None
     return summarize_repeatability(session, annotations, evaluation, scale=scales.pop() if len(scales) == 1 else None)
