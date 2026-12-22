@@ -64,9 +64,22 @@ directories stay ignored by Git.
 .\.venv-cv\Scripts\python.exe -m pytest
 ```
 
-The 54 tests use synthetic fixtures, the committed `s01` sample, and the
+The tests use synthetic fixtures, the committed `s01` sample, and the
 schema-v2 prediction fixtures in `tests/fixtures/predict/`. They run on CPU and
 do not train a full model.
+
+### Try the frequency predictor
+
+This example uses a saved CNN prediction and the bundled LTspice table.
+It runs without the model weights, the photo archive or a simulator.
+
+```powershell
+.\.venv-cv\Scripts\python.exe -m oscillator_cv predict-tone tests\fixtures\predict\s03_p01_l0_r0_085.json
+```
+
+Check that the output shows both switches OFF, a 66.2° dial angle and
+`table: ltspice`. See [tone prediction](tone-prediction.md) for the expected
+frequency range and simulation assumptions.
 
 ### Verify and run the release models
 

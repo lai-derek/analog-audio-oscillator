@@ -233,7 +233,7 @@ class ToneModel:
     left_cap: str = "Cadd1"
     right_cap: str = "Cadd2"
     mapping_verified: bool = False
-    tables: list[str] = field(default_factory=lambda: ["frequency-table-ltspice.csv", "frequency-table-ngspice.csv"])
+    tables: list[str] = field(default_factory=lambda: ["frequency-table-ltspice.csv"])
 
     @classmethod
     def load(cls, path: Path) -> "ToneModel":

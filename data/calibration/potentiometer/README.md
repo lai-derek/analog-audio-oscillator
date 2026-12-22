@@ -16,4 +16,4 @@ Five-point resistance calibration for the `3386P-1-103T` (nominal 10 kΩ) timing
 
 [`resistance.csv`](resistance.csv) lists `photo,resistance_ohm,notes` for `IMG_3784.JPG` through `IMG_3788.JPG` (1 Ω to 9450 Ω).
 
-The dial angle for each calibration photo is **not yet recorded**; it will be added from the CNN's `predict` output.
+The [provisional angle calibration](angle-calibration.json) pairs these readings with hand-measured angles. The [tone predictor](../../../docs/tone-prediction.md) includes a 3° allowance for the difference between the manual and CNN angle conventions.

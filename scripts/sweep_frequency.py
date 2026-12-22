@@ -25,9 +25,9 @@ location::
     uv run --with "PyLTSpice>=5" python scripts\\sweep_frequency.py --simulator ltspice
 
 This writes ``data\\tone\\frequency-table-ltspice.csv`` (and ``.json``), which
-``predict-tone`` then prefers over the provisional ngspice table. Add
+``predict-tone`` uses by default. Add
 ``--checks`` to also run the capacitor/resistor tolerance corners and the
-reference-run comparison (about 90 more runs). If LTspice is not found, pass
+reference-run comparison (101 more runs). If LTspice is not found, pass
 ``--exe "C:\\Program Files\\ADI\\LTspice\\LTspice.exe"``. Each run
 launches LTspice once, so the full sweep takes several minutes.
 
@@ -342,10 +342,10 @@ class LtspiceBackend:
             LTspice = LTspice.create_from(Path(exe))
         self.work_dir = work_dir
         self.runner = SimRunner(simulator=LTspice, output_folder=str(work_dir), parallel_sims=1)
-        self._exe = exe or " ".join(str(p) for p in getattr(LTspice, "spice_exe", []))
+        self._version = "LTspice (version unknown)"
 
     def version(self) -> str:
-        return f"LTspice ({self._exe or 'path unknown'}); record the version from Help > About"
+        return self._version
 
     def period(self, asc_text: str, run_name: str) -> float | None:
         asc_path = self.work_dir / f"{run_name}-in.asc"
@@ -355,7 +355,11 @@ class LtspiceBackend:
             Path(raw_file).unlink()  # the .raw waveform is not needed
         if not log_file or not Path(log_file).exists():
             return None
-        return parse_tsweep(_read_log(Path(log_file)))
+        log = _read_log(Path(log_file))
+        version = re.search(r"^LTspice [0-9.]+(?: for [^\r\n]+)?", log.lstrip("\ufeff"), re.MULTILINE)
+        if version:
+            self._version = version.group()
+        return parse_tsweep(log)
 
 
 # --------------------------------------------------------------------------- #
@@ -379,7 +383,7 @@ def run_point(backend, base_asc: str, rp: float, s_left: int, s_right: int, kc=1
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
-    parser.add_argument("--simulator", choices=["ltspice", "ngspice"], required=True)
+    parser.add_argument("--simulator", choices=["ltspice", "ngspice"], default="ltspice")
     parser.add_argument("--schematic", type=Path, default=DEFAULT_SCHEMATIC)
     parser.add_argument("--output", type=Path, help="CSV path (default data/tone/frequency-table-<simulator>.csv)")
     parser.add_argument("--steps", type=int, default=50, help="Rp points from 1 ohm to 9.45 kohm (default 50)")

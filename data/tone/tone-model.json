@@ -18,8 +18,7 @@
     "note": "Which slide switch connects C4 (Cadd1) vs C5 (Cadd2) has not been checked. While unverified, a one-switch-ON result covers both assignments."
   },
   "tables": [
-    "frequency-table-ltspice.csv",
-    "frequency-table-ngspice.csv"
+    "frequency-table-ltspice.csv"
   ],
   "tables_note": "Searched in this order in the folder that holds this file; the first that exists is used unless --table is given."
 }
