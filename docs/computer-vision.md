@@ -1,9 +1,7 @@
 # Computer Vision Pipeline and Results
 
 This document describes the final two-stage computer-vision pipeline that reads
-the breadboard oscillator's controls from a saved photograph. The CV milestone
-is complete; connecting its output to the circuit simulation is the next step
-(see [For the circuit model](#for-the-circuit-model)).
+the breadboard oscillator's controls from a saved photograph. The [tone predictor](tone-prediction.md) uses these settings to estimate frequency from an LTspice sweep.
 
 ## What it reads
 
@@ -228,6 +226,11 @@ On Linux or macOS: `sha256sum -c SHA256SUMS`.
 
 Pass `--device cuda` to use a GPU; default is `cpu`.
 
+For a worked example, use `s03/originals/s03_p01_l0_r0_085.jpg` from the
+extracted archive as the input photo. Both switches should read OFF and the
+dial should read about 66°. Then [estimate the frequency](#for-the-circuit-model)
+from `result.json`.
+
 ### Evaluate on `s03`
 
 With `oscillator-cv-dataset-v1.zip` extracted to `<dataset_root>`:
@@ -330,7 +333,11 @@ A second fixture is checked in at
 
 ## For the circuit model
 
-The next milestone maps CV predictions to LTspice parameters and predicted tone:
+Run the following command on the saved prediction to estimate the resistance and frequency ranges.
+
+```powershell
+.\.venv-cv\Scripts\python.exe -m oscillator_cv predict-tone result.json
+```
 
 - **Vision output:** `predict` JSON schema v2 above — read
   `potentiometer.angle_deg`, `switches.left.on`, and `switches.right.on`.
@@ -343,13 +350,10 @@ The next milestone maps CV predictions to LTspice parameters and predicted tone:
 - **Potentiometer resistance calibration:**
   [`data/calibration/potentiometer/README.md`](../data/calibration/potentiometer/README.md)
   and [`resistance.csv`](../data/calibration/potentiometer/resistance.csv) (5
-  points, `1 Ω` to `9450 Ω`; angles are not yet recorded because the
-  calibration photos are out-of-range close-ups).
+  points from `1 Ω` to `9450 Ω`). The [provisional calibration](../data/calibration/potentiometer/angle-calibration.json) uses angles measured by hand.
 - **LTspice schematic:**
   [`ltspice/analog-oscillator-v8.asc`](../ltspice/analog-oscillator-v8.asc),
   parameterized by `.param Rp=...`, `.param Cadd1=...`, and `.param Cadd2=...`
   (reference run: `Rp=5.1k`, `Cadd1=1p`, `Cadd2=1p`).
 
-Status: computer vision is complete. Not yet built: the tone predictor (CNN
-output → potentiometer resistance → LTspice frequency range), the
-switch-to-capacitor continuity check, and powered measurements.
+The switch-to-capacitor mapping and powered frequency measurements remain unverified.

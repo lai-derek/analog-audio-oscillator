@@ -8,10 +8,10 @@ predict JSON → switch states + dial angle → potentiometer resistance range (
              → added capacitors (Cadd1, Cadd2) → frequency range from a sweep table
 ```
 
-Everything here is **provisional**: the angle calibration was measured by hand,
-the committed frequency table comes from ngspice rather than LTspice, and there
-are no powered measurements yet. The sections below say exactly which numbers
-are measured and which are assumed.
+The predictor uses a precomputed LTspice frequency table. The angle calibration
+is provisional, and the frequency estimates still need validation against
+the powered circuit. Running a prediction requires only the table and the
+control readings. LTspice is needed to regenerate the reference table.
 
 ## Running it
 
@@ -24,14 +24,14 @@ are measured and which are assumed.
 [computer-vision.md](computer-vision.md#predict-json-contract-schema-v2)).
 The dial angle must be a finite JSON number, and each switch state must be a
 JSON boolean. An installed wheel includes the default model, calibration and
-provisional ngspice table. In a source checkout, the defaults come from
+LTspice reference table. In a source checkout, the defaults come from
 `data/`.
 
 Options:
 
 | Option | Default | Purpose |
 |---|---|---|
-| `--table CSV` | first of `data/tone/frequency-table-ltspice.csv`, `data/tone/frequency-table-ngspice.csv` | Rp → frequency table |
+| `--table CSV` | `data/tone/frequency-table-ltspice.csv` | Rp → frequency table |
 | `--calibration JSON` | `data/calibration/potentiometer/angle-calibration.json` | angle → Rp calibration |
 | `--model JSON` | `data/tone/tone-model.json` | uncertainties, tolerances, switch mapping, correction factor |
 | `--correction F` | value in the model file (`1.0`) | override the frequency correction factor |
@@ -45,7 +45,7 @@ provisional table from an unknown simulator.
 The module (`src/oscillator_cv/tone.py`) uses only the standard library and
 does not import the CNN code.
 
-### Fixture results (provisional ngspice table)
+### Fixture results (LTspice reference table)
 
 | Fixture | Switches | Dial | Rp nominal / typical (±7°) / bound (±13°) | Frequency nominal | Angle only, bound | With ±10% capacitors, bound |
 |---|---|---:|---|---:|---:|---:|
@@ -164,28 +164,19 @@ once per point instead of once per photo. For each run it edits a copy of
   resistor is invalid; the meter read 1 Ω at the end stop), for all four switch
   combinations.
 
-Starting the window at 50 ms matched a window at 2 s to within 0.02% at both
-ends of the sweep (Rp = 1 Ω both OFF, and Rp = 9.45 kΩ both ON), so the slow
-300 µF envelope charge does not matter here.
+### LTspice reference table
 
-### Committed table: ngspice (provisional)
-
-`data/tone/frequency-table-ngspice.csv` was produced with **ngspice 42** in the
-cloud. LTspice was not available there. The script converts the `.asc` to a
-netlist with a small built-in converter (`--dump-netlist` prints it), and adds
-`.model NPN NPN` because ngspice has no built-in default NPN. The table is
-marked `provisional: true` and **is not the LTspice result**.
-
-As a cross-check, ngspice gives 389.425 Hz at the reference setting (Rp =
-5.1 kΩ, both switches OFF) against 389.428 Hz in
-[`ltspice/simulation-results.txt`](../ltspice/simulation-results.txt), a 0.001%
-difference. That suggests the default NPN parameters match closely here, but it
-is one operating point, not a full comparison.
+[The sweep CSV](../data/tone/frequency-table-ltspice.csv) contains 200 simulated
+frequencies. [Its metadata](../data/tone/frequency-table-ltspice.json) records
+the LTspice version, simulation conditions, tolerance checks and a comparison
+with the [12-second LTspice run](../ltspice/simulation-results.txt). At 5.1 kΩ
+with both switches OFF, the short sweep gave 389.424 Hz and the original
+simulation gave 389.428 Hz.
 
 | Rp | both OFF | left ON | right ON | both ON |
 |---:|---:|---:|---:|---:|
-| 1 Ω | 683.3 Hz | 468.9 Hz | 452.7 Hz | 338.1 Hz |
-| 4.82 kΩ | 397.6 Hz | 267.4 Hz | 263.5 Hz | 198.4 Hz |
+| 1 Ω | 683.2 Hz | 468.8 Hz | 452.6 Hz | 338.1 Hz |
+| 4.82 kΩ | 397.5 Hz | 267.4 Hz | 263.5 Hz | 198.4 Hz |
 | 9.45 kΩ | 302.9 Hz | 202.4 Hz | 200.9 Hz | 151.3 Hz |
 
 ### Regenerating the reference table with LTspice (Windows)
@@ -196,18 +187,15 @@ From the repository root in PowerShell, with LTspice installed:
 uv run --with "PyLTSpice>=5" python scripts\sweep_frequency.py --simulator ltspice --checks
 ```
 
-This writes `data\tone\frequency-table-ltspice.csv` and its `.json`.
-`predict-tone` uses that table automatically because it comes first in
-`tables` in `tone-model.json`. PyLTSpice is imported only inside the script;
-it is not a project dependency. If LTspice is not found, add
-`--exe "C:\Program Files\ADI\LTspice\LTspice.exe"` (adjust to your install).
-Each point launches LTspice once, so the 200-point sweep plus about 100 check
-runs takes several minutes. The script cannot read the LTspice version, so
-record it from **Help > About** in the `.json` before committing. `--work-dir
-runs\tone-sweep` keeps the per-run files for inspection.
+The script writes the reference CSV and JSON under `data/tone/`. It reads the
+simulator version from the LTspice log. PyLTSpice is only needed for the sweep.
+If automatic detection fails, pass `--exe` with the path to `LTspice.exe`.
+Use `--work-dir runs/tone-sweep` to keep the per-run logs. The full sweep
+runs 200 operating points and 101 additional simulations with `--checks`.
 
-To regenerate the ngspice table: `python scripts/sweep_frequency.py --simulator
-ngspice --checks` (needs `ngspice` on `PATH`).
+For an optional cross-check on a machine with ngspice, run
+`python scripts/sweep_frequency.py --simulator ngspice --checks`. Select its
+provisional table explicitly with `--table data/tone/frequency-table-ngspice.csv`.
 
 ## What is measured and what is assumed
 
@@ -225,5 +213,5 @@ ngspice --checks` (needs `ngspice` on `PATH`).
 | Switch OFF / ON | 1 pF / 100 nF | model assumption; contact resistance ignored |
 | Switch → capacitor mapping | left → Cadd1, right → Cadd2 | unverified; matters by up to 3.5% |
 | Transistors | generic NPN | error unknown |
-| Frequency table | ngspice 42 | provisional, not LTspice |
+| Frequency table | LTspice 26.0.2 | simulated |
 | Correction factor | 1.0 | default; no powered measurement |

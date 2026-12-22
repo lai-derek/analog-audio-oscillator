@@ -204,9 +204,8 @@ def test_committed_table_covers_all_combinations() -> None:
     for rps, freqs in table.curves.values():
         assert rps[0] <= 1.0 and rps[-1] == pytest.approx(9450.0)
         assert all(a > b for a, b in zip(freqs, freqs[1:])), "frequency should fall as Rp rises"
-    assert table.metadata["simulator"] in {"ltspice", "ngspice"}
-    if table.metadata["simulator"] != "ltspice":
-        assert table.provisional
+    assert table.simulator == "ltspice"
+    assert not table.provisional
 
 
 @pytest.mark.parametrize("fixture", FIXTURES, ids=lambda p: p.stem)

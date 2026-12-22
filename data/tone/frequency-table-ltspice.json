@@ -1,0 +1,256 @@
+{
+  "table": "frequency-table-ltspice.csv",
+  "csv_sha256": "8a0d4246a6b6181db9fc7d37e64c40373a6c479c0c0ab29650d967c324b4f1ba",
+  "simulator": "ltspice",
+  "simulator_version": "LTspice 26.0.2 for Windows",
+  "provisional": false,
+  "generated": "2026-12-21",
+  "schematic": "ltspice/analog-oscillator-v8.asc",
+  "columns": {
+    "Rp": "ohm, R6 between +5 V and node T",
+    "s_left": "1 = ON",
+    "s_right": "1 = ON",
+    "freq_hz": "oscillator frequency at V(O1), mean of 10 periods"
+  },
+  "switch_mapping_assumed": {
+    "s_left": "Cadd1 (C4, parallel to C1)",
+    "s_right": "Cadd2 (C5, parallel to C2)"
+  },
+  "switch_capacitance_f": {
+    "off": 1e-12,
+    "on": 1e-07
+  },
+  "rp_min_ohm_note": "Rp grid starts at 1 ohm instead of 0 (meter read 1 ohm at the end stop)",
+  "settings": {
+    "tran_stop_s": 0.2,
+    "max_step": "20u",
+    "measure_start_s": 0.05,
+    "measured_periods": 10,
+    "button": "released (VBTN held at 0 V, no pulse)",
+    "options": "method=gear gmin=1n cshunt=1p",
+    "ic": "V(O1)=4.8 V(O2)=0.2",
+    "transistor_model": "generic default NPN (not PN2222)"
+  },
+  "swap_check": {
+    "description": "relative difference between (left ON, right OFF) and (left OFF, right ON) at each Rp, i.e. the effect of swapping Cadd1 and Cadd2",
+    "max_relative_difference": 0.03520049604620931,
+    "mean_relative_difference": 0.017225803836501782
+  },
+  "checks": {
+    "capacitor_corners": "C1, C2, C3 and the ON switch capacitors scaled together by 0.9 and 1.1 (104K, +/-10%)",
+    "resistor_corners": "R5, R7, R8, R9, R13, R15 scaled together by 0.99 and 1.01 (untested, +/-1%)",
+    "max_error_of_1_over_k_capacitor_rule": 0.00014433550806747242,
+    "max_resistor_corner_shift": 0.00016977340530432983,
+    "corners": [
+      {
+        "Rp": 1.0,
+        "s_left": 0,
+        "s_right": 0,
+        "nominal_hz": 683.1629172124308,
+        "caps_x0.9_hz": 759.1794687546438,
+        "caps_x1.1_hz": 621.0664970896551,
+        "resistors_x0.99_hz": 683.1440086737871,
+        "resistors_x1.01_hz": 683.1141776461279
+      },
+      {
+        "Rp": 2362.5,
+        "s_left": 0,
+        "s_right": 0,
+        "nominal_hz": 495.83016114189047,
+        "caps_x0.9_hz": 550.9280737406505,
+        "caps_x1.1_hz": 450.73448372732736,
+        "resistors_x0.99_hz": 495.8593165475917,
+        "resistors_x1.01_hz": 495.7698880347602
+      },
+      {
+        "Rp": 4725.0,
+        "s_left": 0,
+        "s_right": 0,
+        "nominal_hz": 400.44450493488125,
+        "caps_x0.9_hz": 444.95097201338217,
+        "caps_x1.1_hz": 364.04434491820905,
+        "resistors_x0.99_hz": 400.4857004374363,
+        "resistors_x1.01_hz": 400.40828199052925
+      },
+      {
+        "Rp": 7087.5,
+        "s_left": 0,
+        "s_right": 0,
+        "nominal_hz": 342.31507346518066,
+        "caps_x0.9_hz": 380.3575945368397,
+        "caps_x1.1_hz": 311.1917812103633,
+        "resistors_x0.99_hz": 342.3450743109956,
+        "resistors_x1.01_hz": 342.2773078234432
+      },
+      {
+        "Rp": 9450.0,
+        "s_left": 0,
+        "s_right": 0,
+        "nominal_hz": 302.9227380263549,
+        "caps_x0.9_hz": 336.57987945999713,
+        "caps_x1.1_hz": 275.3900680040466,
+        "resistors_x0.99_hz": 302.9668694659496,
+        "resistors_x1.01_hz": 302.9043600189933
+      },
+      {
+        "Rp": 1.0,
+        "s_left": 1,
+        "s_right": 0,
+        "nominal_hz": 468.84845092952145,
+        "caps_x0.9_hz": 520.9311874948837,
+        "caps_x1.1_hz": 426.21751235276815,
+        "resistors_x0.99_hz": 468.86363065253425,
+        "resistors_x1.01_hz": 468.77806397305284
+      },
+      {
+        "Rp": 2362.5,
+        "s_left": 1,
+        "s_right": 0,
+        "nominal_hz": 335.5168791928666,
+        "caps_x0.9_hz": 372.80727431707726,
+        "caps_x1.1_hz": 305.0115363010126,
+        "resistors_x0.99_hz": 335.5371137681833,
+        "resistors_x1.01_hz": 335.4861665369878
+      },
+      {
+        "Rp": 4725.0,
+        "s_left": 1,
+        "s_right": 0,
+        "nominal_hz": 269.3657463636509,
+        "caps_x0.9_hz": 299.29612350681657,
+        "caps_x1.1_hz": 244.87347428098215,
+        "resistors_x0.99_hz": 269.3899620515962,
+        "resistors_x1.01_hz": 269.3344532404909
+      },
+      {
+        "Rp": 7087.5,
+        "s_left": 1,
+        "s_right": 0,
+        "nominal_hz": 229.56185262212128,
+        "caps_x0.9_hz": 255.06518774024417,
+        "caps_x1.1_hz": 208.69322782685956,
+        "resistors_x0.99_hz": 229.588531142977,
+        "resistors_x1.01_hz": 229.52535206749906
+      },
+      {
+        "Rp": 9450.0,
+        "s_left": 1,
+        "s_right": 0,
+        "nominal_hz": 202.35052764616077,
+        "caps_x0.9_hz": 224.82152038143917,
+        "caps_x1.1_hz": 183.9623230801497,
+        "resistors_x0.99_hz": 202.3848813843044,
+        "resistors_x1.01_hz": 202.32431941194562
+      },
+      {
+        "Rp": 1.0,
+        "s_left": 0,
+        "s_right": 1,
+        "nominal_hz": 452.6301981575928,
+        "caps_x0.9_hz": 502.97170243078375,
+        "caps_x1.1_hz": 411.53423522180327,
+        "resistors_x0.99_hz": 452.6992017935568,
+        "resistors_x1.01_hz": 452.62225426910254
+      },
+      {
+        "Rp": 2362.5,
+        "s_left": 0,
+        "s_right": 1,
+        "nominal_hz": 328.28978195781895,
+        "caps_x0.9_hz": 364.7482552117319,
+        "caps_x1.1_hz": 298.44264129231914,
+        "resistors_x0.99_hz": 328.3174914508631,
+        "resistors_x1.01_hz": 328.2583701651402
+      },
+      {
+        "Rp": 4725.0,
+        "s_left": 0,
+        "s_right": 1,
+        "nominal_hz": 265.37980081485733,
+        "caps_x0.9_hz": 294.87737469757485,
+        "caps_x1.1_hz": 241.25491504091963,
+        "resistors_x0.99_hz": 265.3995646953772,
+        "resistors_x1.01_hz": 265.35767602260296
+      },
+      {
+        "Rp": 7087.5,
+        "s_left": 0,
+        "s_right": 1,
+        "nominal_hz": 226.97759592654847,
+        "caps_x0.9_hz": 252.19276236748897,
+        "caps_x1.1_hz": 206.34298737427432,
+        "resistors_x0.99_hz": 226.9973298399725,
+        "resistors_x1.01_hz": 226.96218068779484
+      },
+      {
+        "Rp": 9450.0,
+        "s_left": 0,
+        "s_right": 1,
+        "nominal_hz": 200.86618920234181,
+        "caps_x0.9_hz": 223.18646046990355,
+        "caps_x1.1_hz": 182.6120298094502,
+        "resistors_x0.99_hz": 200.8877504607748,
+        "resistors_x1.01_hz": 200.86028849907436
+      },
+      {
+        "Rp": 1.0,
+        "s_left": 1,
+        "s_right": 1,
+        "nominal_hz": 338.1272924536213,
+        "caps_x0.9_hz": 375.7012737658568,
+        "caps_x1.1_hz": 307.37624514107375,
+        "resistors_x0.99_hz": 338.1752109703267,
+        "resistors_x1.01_hz": 338.0918985655432
+      },
+      {
+        "Rp": 2362.5,
+        "s_left": 1,
+        "s_right": 1,
+        "nominal_hz": 246.85677183797128,
+        "caps_x0.9_hz": 274.287684041433,
+        "caps_x1.1_hz": 224.41197987954047,
+        "resistors_x0.99_hz": 246.8890070664374,
+        "resistors_x1.01_hz": 246.83138152009104
+      },
+      {
+        "Rp": 4725.0,
+        "s_left": 1,
+        "s_right": 1,
+        "nominal_hz": 199.84728797950885,
+        "caps_x0.9_hz": 222.05219986381434,
+        "caps_x1.1_hz": 181.67833239352018,
+        "resistors_x0.99_hz": 199.86976829833577,
+        "resistors_x1.01_hz": 199.8241700684434
+      },
+      {
+        "Rp": 7087.5,
+        "s_left": 1,
+        "s_right": 1,
+        "nominal_hz": 170.9837288676861,
+        "caps_x0.9_hz": 189.98240577053278,
+        "caps_x1.1_hz": 155.4419392381567,
+        "resistors_x0.99_hz": 171.0051222363642,
+        "resistors_x1.01_hz": 170.96666485690042
+      },
+      {
+        "Rp": 9450.0,
+        "s_left": 1,
+        "s_right": 1,
+        "nominal_hz": 151.3490662521266,
+        "caps_x0.9_hz": 168.16332820397068,
+        "caps_x1.1_hz": 137.58896258977776,
+        "resistors_x0.99_hz": 151.36479291533962,
+        "resistors_x1.01_hz": 151.33150812416014
+      }
+    ],
+    "reference_run": {
+      "Rp": 5100.0,
+      "s_left": 0,
+      "s_right": 0,
+      "this_simulator_hz": 389.4242194066404,
+      "ltspice_reference_hz": 389.428073327,
+      "relative_difference": -9.89635987624915e-06,
+      "note": "LTspice value from ltspice/simulation-results.txt (12 s run, single period at t = 5 s)"
+    }
+  }
+}

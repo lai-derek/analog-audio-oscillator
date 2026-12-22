@@ -60,7 +60,7 @@ The software converts the observed control settings into electrical parameters a
             ↓
     Predicted frequency and uncertainty range
 
-The frequency model uses a measured potentiometer calibration curve and a precomputed SPICE sweep covering 50 resistance values across all four switch configurations. Predicted ranges account for angular uncertainty, capacitor tolerances, and the unverified switch-to-capacitor mapping.
+The frequency model uses a provisional calibration based on five resistance measurements and a precomputed LTspice sweep covering 50 resistance values across all four switch configurations. Predicted ranges account for angular uncertainty, capacitor tolerances, and the unverified switch-to-capacitor mapping.
 
 ### Example prediction
 
@@ -74,7 +74,7 @@ The frequency model uses a measured potentiometer calibration curve and a precom
 | Predicted frequency | 645 Hz |
 | Predicted frequency range | 545–759 Hz |
 
-The current frequency table was generated using ngspice.
+The frequency range is a simulation estimate. Bench measurements are pending.
 
 [Frequency prediction](docs/tone-prediction.md) · [Component specifications and measurements](hardware/parts-and-measurements.md) · [Potentiometer calibration](data/calibration/potentiometer/README.md)
 
