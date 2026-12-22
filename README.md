@@ -1,115 +1,85 @@
-# Vision-Configured Analog Oscillator
+# Analog Audio Oscillator with Computer Vision
 
-A hand-controlled analog sound circuit with adjustable pitch and a button-controlled
-fade. The breadboard and LTspice model are complete. A computer-vision phase is in
-progress to read the potentiometer and switches from photographs.
+A 5 V analog audio oscillator inspired by DJ controls, built with discrete transistors and passive components. A custom computer vision pipeline reads the physical controls from a single photograph and predicts the oscillator's frequency using circuit simulation.
 
 ## Demonstration
 
-[![Completed breadboard](hardware/media/completed-breadboard-web.jpg)](hardware/media/completed-breadboard.JPG)
+[![Analog audio oscillator](hardware/media/completed-breadboard-web.jpg)](https://www.youtube.com/watch?v=ZT9Dfc7WwDQ)
 
-The potentiometer and two maintained switches change the tone. Holding the button
-suppresses the buzzer and fades the LED; releasing it lets both recover.
+[▶ Hardware demonstration (0:48)](https://www.youtube.com/watch?v=ZT9Dfc7WwDQ) · [Envelope and LED close-up (0:04)](https://www.youtube.com/watch?v=p56R-pE1Pj4)
+## Analog Circuit
 
-Audio is amplified with peak limiting for audibility. Click a photograph for the
-full-resolution version.
+The oscillator uses a two-transistor astable multivibrator with three types of physical controls.
 
-**Hardware demonstration** · [▶ Watch on YouTube (0:48)](https://www.youtube.com/watch?v=ZT9Dfc7WwDQ)
+- A potentiometer continuously adjusts the timing resistance and pitch.
+- Two slide switches independently add 100 nF timing capacitors, changing the frequency and waveform symmetry.
+- A push button controls an RC envelope that fades the buzzer and LED.
 
-[![Hardware demonstration video: click to watch on YouTube](https://img.youtube.com/vi/ZT9Dfc7WwDQ/hqdefault.jpg)](https://www.youtube.com/watch?v=ZT9Dfc7WwDQ)
+An RC low-pass filter with a nominal cutoff of 796 Hz attenuates higher-frequency components of the oscillator waveform. A transistor buffer isolates the timing network from the buzzer driver and envelope circuit, minimizing pitch changes during fading.
 
-**Envelope and LED close-up** · [▶ Watch on YouTube (0:04)](https://www.youtube.com/watch?v=p56R-pE1Pj4)
+The circuit was designed and simulated in LTspice before physical implementation.
 
-[![Envelope and LED close-up video: click to watch on YouTube](https://img.youtube.com/vi/p56R-pE1Pj4/hqdefault.jpg)](https://www.youtube.com/watch?v=p56R-pE1Pj4)
+[Final schematic](ltspice/final-schematic.png) · [Circuit design and history](docs/circuit-design.md) · [LTspice model](ltspice/analog-oscillator-v8.asc) · [Simulation results](ltspice/simulation-results.txt)
 
-## Circuit operation
+## Computer Vision
 
-![Final LTspice schematic](ltspice/final-schematic.png)
+A two-stage computer vision pipeline uses three custom convolutional neural networks trained from scratch in PyTorch.
 
-The 5 V core is a two-transistor astable multivibrator. A nominal 10 kΩ
-potentiometer changes the shared timing resistance. Each switch adds 100 nF to
-one side of the timing network, giving four persistent configurations with
-symmetric or asymmetric waveforms.
+1. **Localization:** A full-image CNN estimates board orientation and locates the potentiometer using keypoint heatmaps.
+2. **Control recognition:** Two specialized CNNs process crops from the original-resolution photograph to determine the potentiometer angle and classify both switches.
 
-The oscillator output passes through a 2 kΩ/100 nF low-pass filter, with a nominal
-cutoff near 796 Hz. Q3 isolates this signal from the output stage; Q5 drives the
-passive buzzer, and Q4 controls its emitter-return path from the envelope voltage.
-The button discharges a 300 µF envelope through 1 kΩ. After release, it recharges
-through 10 kΩ, restoring buzzer current and LED brightness.
+The dataset consists of 120 manually annotated photographs across three capture sessions, covering ten potentiometer positions and all four switch configurations. Geometric and photometric augmentation introduce variation in framing, rotation, lighting, and focus during training.
 
-The main design problem was keeping the fade circuit from loading the timing
-oscillator. Earlier output-control experiments altered pitch or produced little
-audible effect. The final design separates timing from the output envelope.
-[Design history and modeling assumptions](docs/circuit-design.md) explain those
-experiments and the original physics-class prototype.
-
-[![Physical controls](hardware/media/controls-closeup-web.jpg)](hardware/media/controls-closeup.JPG)
-
-## Simulation results
-
-The reference run in LTspice 26.0.2 holds the button from 6–7 seconds during a
-12-second transient. It predicts strong buzzer-current suppression with little
-frequency change:
-
-| Measurement | Result |
+| Metric | Result |
 |---|---:|
-| Normal buzzer RMS current | 5.441 mA |
-| Held-button buzzer RMS current | 3.094 µA |
-| Recovered buzzer RMS current | 5.362 mA |
-| Normal oscillator frequency | 389.428 Hz |
-| Held-button oscillator frequency | 389.508 Hz |
-| Simulated frequency change | 0.0204% |
+| Training images | 80 |
+| Evaluation images | 40 |
+| Both switches correctly identified | 40/40 |
+| Potentiometer angle within 10° | 40/40 |
+| Median angular error | 2.65° |
+| Maximum angular error | 9.25° |
+| Manual annotation repeatability | 1.28° RMS |
 
-![Raw and filtered oscillator waveforms](ltspice/filter-response.png)
+The evaluation session also informed the selection of the final training settings. Performance was evaluated on approximately overhead photographs of the same physical circuit.
 
-The filtered waveform has slower edges, lower amplitude, and phase delay.
+[Architecture, training, and evaluation](docs/computer-vision.md) · [Dataset and capture protocol](data/README.md) · [Model weights and dataset](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1)
 
-![Simulated envelope response](ltspice/envelope-response.png)
+## Frequency Prediction
 
-The envelope, LED current, and modeled buzzer current fall during the button hold
-and recover after release. The buzzer is modeled as a resistive load, so these
-results describe electrical behavior rather than acoustic loudness.
+The software converts the observed control settings into electrical parameters and estimates the resulting oscillation frequency.
 
-The physical build reproduces the tone controls, LED fade, and buzzer suppression
-qualitatively. Oscilloscope measurements have not yet been collected.
+    Circuit photograph
+            ↓
+    CNN control recognition
+            ↓
+    Potentiometer angle and switch states
+            ↓
+    Estimated resistance and timing capacitance
+            ↓
+    Interpolation across simulated circuit configurations
+            ↓
+    Predicted frequency and uncertainty range
 
-[Editable schematic](ltspice/analog-oscillator-v8.asc) ·
-[Reference measurements](ltspice/simulation-results.txt) ·
-[How to rerun and inspect the evidence](docs/verification.md)
+The frequency model uses a measured potentiometer calibration curve and a precomputed SPICE sweep covering 50 resistance values across all four switch configurations. Predicted ranges account for angular uncertainty, capacitor tolerances, and the unverified switch-to-capacitor mapping.
 
-## Computer vision
+### Example prediction
 
-A two-stage PyTorch pipeline reads the board's controls from one phone photo.
-Stage 1 finds the dial and the board's rotation in a downscaled image; Stage 2
-crops the dial and both switches from the full-resolution original and reads
-the dial angle and switch states. It was developed with AI coding assistance.
+| Parameter | Value |
+|---|---:|
+| Left switch | OFF |
+| Right switch | OFF |
+| Potentiometer angle | 66.2° |
+| Estimated resistance | 0.35 kΩ |
+| Resistance range | 0–0.83 kΩ |
+| Predicted frequency | 645 Hz |
+| Predicted frequency range | 545–759 Hz |
 
-Trained on two capture sessions (80 photos) and evaluated on a third (40
-photos), it read both switches correctly on 40/40 photos and the dial within
-10° on 40/40 (median error 2.65°). The third session was also used to select
-the final training settings, so it is not a fully untouched test set.
+The current frequency table was generated using ngspice.
 
-The [computer-vision documentation](docs/computer-vision.md) covers the
-pipeline, results, limits, and the `predict` command. Weights and the full
-labeled dataset are on the [`cnn-v1` release](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1);
-the [capture protocol](data/README.md) and [verification](docs/verification.md#computer-vision-evidence)
-describe the data and how to run the code.
+[Frequency prediction](docs/tone-prediction.md) · [Component specifications and measurements](hardware/parts-and-measurements.md) · [Potentiometer calibration](data/calibration/potentiometer/README.md)
 
-## Remaining work
+## Verification
 
-- Connect `predict` output to the LTspice model to estimate the tone's frequency range
-  (inputs: [parts and measurements](hardware/parts-and-measurements.md),
-  [potentiometer calibration](data/calibration/potentiometer/README.md)).
-- Measure the capacitors, the switch-to-capacitor mapping, and the powered circuit's frequency.
+The physical circuit demonstrates adjustable pitch, waveform generation, buzzer suppression, and LED fading. 
 
-## Original prototype
-
-The physics-class build used two alternating LEDs, a passive buzzer, one timing
-potentiometer, and two momentary capacitor switches. Added capacitance lowered
-the pitch far enough to make the alternating blinking visible.
-
-[![Original physics-class prototype](hardware/history/original-prototype-web.jpg)](hardware/history/original-prototype.jpg)
-
-**Prototype demonstration** · [▶ Watch on YouTube (0:15)](https://www.youtube.com/watch?v=NzmC0kEN6VM)
-
-[![Original prototype demonstration video: click to watch on YouTube](https://img.youtube.com/vi/NzmC0kEN6VM/hqdefault.jpg)](https://www.youtube.com/watch?v=NzmC0kEN6VM)
+[Setup, reproduction, and verification](docs/verification.md)
