@@ -79,29 +79,28 @@ qualitatively. Oscilloscope measurements have not yet been collected.
 
 ## Computer vision
 
-A small PyTorch CNN estimates board orientation, the two switch states, and
-potentiometer center/pointer-tip positions. Its shared encoder feeds orientation
-and switch heads plus keypoint heatmaps. The implementation was developed with
-AI coding assistance.
+A two-stage PyTorch pipeline reads the board's controls from one phone photo.
+Stage 1 finds the dial and the board's rotation in a downscaled image; Stage 2
+crops the dial and both switches from the full-resolution original and reads
+the dial angle and switch states. It was developed with AI coding assistance.
 
-The first 40-photo session exposed background-dominated heatmap loss, a
-small-batch normalization mismatch, and lost switch-position information.
-Spatial heatmap loss, GroupNorm, and a spatial switch head improved the fit;
-the [computer-vision documentation](docs/computer-vision.md) records the final pipeline and results.
-Evaluation so far reuses training photographs; performance on an independent
-capture session remains unknown. Trained weights are not published yet.
+Trained on two capture sessions (80 photos) and evaluated on a third (40
+photos), it read both switches correctly on 40/40 photos and the dial within
+10° on 40/40 (median error 2.65°). The third session was also used to select
+the final training settings, so it is not a fully untouched test set.
 
-The [published training session](data/pilot-s01/README.md) contains all 40 processed
-photos and manual labels. [Verification](docs/verification.md#computer-vision-evidence)
-covers inspecting them and running the code. [Computer vision](docs/computer-vision.md)
-and the [capture protocol](data/README.md) provide the technical details.
+The [computer-vision documentation](docs/computer-vision.md) covers the
+pipeline, results, limits, and the `predict` command. Weights and the full
+labeled dataset are on the [`cnn-v1` release](https://github.com/derek-l8/vision-configured-analog-oscillator/releases/tag/cnn-v1);
+the [capture protocol](data/README.md) and [verification](docs/verification.md#computer-vision-evidence)
+describe the data and how to run the code.
 
 ## Remaining work
 
-- Measure physical waveforms and frequency, and calibrate potentiometer angle to resistance.
-- Evaluate the existing model on a fresh `s02` validation session; reserve `s03` for the final test.
-- Establish prediction acceptance thresholds and verify the switch-to-capacitor mapping.
-- Connect accepted predictions and calibration to an LTspice controller.
+- Connect `predict` output to the LTspice model to estimate the tone's frequency range
+  (inputs: [parts and measurements](hardware/parts-and-measurements.md),
+  [potentiometer calibration](data/calibration/potentiometer/README.md)).
+- Measure the capacitors, the switch-to-capacitor mapping, and the powered circuit's frequency.
 
 ## Original prototype
 
