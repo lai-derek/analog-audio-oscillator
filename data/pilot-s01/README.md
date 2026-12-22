@@ -7,7 +7,7 @@ full release archive. All 40 images belong to the **training split**.
 For the full three-session dataset (including full-resolution
 originals for `s01`, `s02`, and `s03`, plus `calibration/` and `label-repeat/`),
 download `oscillator-cv-dataset-v1.zip` from GitHub Release
-[`cnn-v1`](https://github.com/derek-l8/vision-configured-analog-oscillator/releases/tag/cnn-v1).
+[`cnn-v1`](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1).
 
 ## Contents
 

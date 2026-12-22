@@ -72,7 +72,7 @@ s01_p00_l0_r1_004.jpg
 ## Published dataset layout
 
 The full dataset (`oscillator-cv-dataset-v1.zip`) is published on GitHub Release
-[`cnn-v1`](https://github.com/derek-l8/vision-configured-analog-oscillator/releases/tag/cnn-v1):
+[`cnn-v1`](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1):
 
 ```text
 dataset/

@@ -26,7 +26,7 @@ label-repeatability study, limitations, and JSON contract are documented in
 The trained weights (`stage1-locator.pt`, `dial-crop.pt`, `switch-crop.pt`,
 `SHA256SUMS`) and full three-session dataset (`oscillator-cv-dataset-v1.zip`,
 CC BY 4.0) are published on GitHub Release
-[`cnn-v1`](https://github.com/derek-l8/vision-configured-analog-oscillator/releases/tag/cnn-v1).
+[`cnn-v1`](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1).
 A small `576 × 768` sample of session `s01` is also committed in Git at
 [`data/pilot-s01/`](../data/pilot-s01/README.md) so label overlays and unit
 tests run without downloading the archive.

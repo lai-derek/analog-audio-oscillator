@@ -91,7 +91,7 @@ the final training settings, so it is not a fully untouched test set.
 
 The [computer-vision documentation](docs/computer-vision.md) covers the
 pipeline, results, limits, and the `predict` command. Weights and the full
-labeled dataset are on the [`cnn-v1` release](https://github.com/derek-l8/vision-configured-analog-oscillator/releases/tag/cnn-v1);
+labeled dataset are on the [`cnn-v1` release](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1);
 the [capture protocol](data/README.md) and [verification](docs/verification.md#computer-vision-evidence)
 describe the data and how to run the code.
 

@@ -191,14 +191,14 @@ Environment setup uses `uv` and Python 3.12; see
 ### Release assets (`cnn-v1`)
 
 Download assets from GitHub Release
-[`cnn-v1`](https://github.com/derek-l8/vision-configured-analog-oscillator/releases/tag/cnn-v1):
+[`cnn-v1`](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1):
 
 | File | Size | SHA-256 |
 |---|---:|---|
 | `stage1-locator.pt` | 1,576,397 B | `11b19afb4da0eade8a7a0e8c52c4c36fdc21fc4e0f36b11f7a2fee776ee71f59` |
 | `dial-crop.pt` | 485,647 B | `1902d7f6a5ab66f68dbaa46edbb403c2bc876028dd2d8883095c23d227c09989` |
 | `switch-crop.pt` | 595,157 B | `5656c78bcd115539da043942d8e9f6ded92c42b727ed73f06c02110fd2fc4a7c` |
-| `SHA256SUMS` | 247 B | Checksums for the three `.pt` files above |
+| `SHA256SUMS` | 244 B | Checksums for the three `.pt` files above |
 | `oscillator-cv-dataset-v1.zip` | ~260.5 MB uncompressed | Dataset (`s01/`, `s02/`, `s03/`, `calibration/`, `label-repeat/`, CC BY 4.0) |
 
 Verify checkpoint checksums from the folder containing the downloaded `.pt` files
@@ -212,6 +212,8 @@ Get-Content SHA256SUMS | ForEach-Object {
   Write-Output "OK  $name"
 }
 ```
+
+On Linux or macOS: `sha256sum -c SHA256SUMS`.
 
 ### Run prediction on one photo
 
