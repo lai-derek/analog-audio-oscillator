@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from oscillator_cv.stage2 import (
 )
 from oscillator_cv.training import evaluate_model, load_checkpoint, train_model
 from oscillator_cv import tone
+from oscillator_cv.photo_report import render_photo_report
 
 
 ANGLE_CONVENTION = (
@@ -181,19 +183,17 @@ def command_evaluate(args: argparse.Namespace) -> None:
     _print_json(metrics)
 
 
-def command_predict(args: argparse.Namespace) -> None:
-    stage1_path = _path(args.stage1_checkpoint)
-    pot_path = _path(args.pot_checkpoint)
-    switch_path = _path(args.switch_checkpoint)
-    pipeline = load_pipeline(stage1_path, pot_path, switch_path, device_name=args.device)
+def _predict_image(image: str, device: str, stage1_path: Path, pot_path: Path, switch_path: Path):
+    """Return the public CNN result and the intermediate data used for rendering."""
+    pipeline = load_pipeline(stage1_path, pot_path, switch_path, device_name=device)
     config = pipeline.stage1.config
-    original = load_board_portrait_rgb(_path(args.image))
+    original = load_board_portrait_rgb(_path(image))
     working, transform = letterbox_image(original, config.input_width, config.input_height)
     prediction = run_pipeline(pipeline, working, np.asarray(original), transform)
     pot_angle = prediction["pot_angle_deg"]
     result = {
         "schema_version": 2,
-        "image": args.image,
+        "image": image,
         "models": {
             "stage1": {"file": stage1_path.name, "sha256": _sha256_file(stage1_path)},
             "dial": {"file": pot_path.name, "sha256": _sha256_file(pot_path)},
@@ -219,18 +219,56 @@ def command_predict(args: argparse.Namespace) -> None:
         },
         "input_conditions": INPUT_CONDITIONS,
     }
+    return result, working, prediction
+
+
+def _write_overlay(working, prediction: dict[str, Any], overlay_path: Path) -> None:
+    overlay_path.parent.mkdir(parents=True, exist_ok=True)
+    working_bgr = cv2.cvtColor(np.asarray(working), cv2.COLOR_RGB2BGR)
+    overlay = draw_pipeline_overlay(working_bgr, prediction)
+    if not cv2.imwrite(str(overlay_path), overlay):
+        raise OSError(f"could not write overlay image: {overlay_path}")
+
+
+def command_predict(args: argparse.Namespace) -> None:
+    result, working, prediction = _predict_image(
+        args.image, args.device, _path(args.stage1_checkpoint), _path(args.pot_checkpoint), _path(args.switch_checkpoint)
+    )
     if args.overlay:
-        overlay_path = _path(args.overlay)
-        overlay_path.parent.mkdir(parents=True, exist_ok=True)
-        working_bgr = cv2.cvtColor(np.asarray(working), cv2.COLOR_RGB2BGR)
-        overlay = draw_pipeline_overlay(working_bgr, prediction)
-        if not cv2.imwrite(str(overlay_path), overlay):
-            raise OSError(f"could not write overlay image: {overlay_path}")
+        _write_overlay(working, prediction, _path(args.overlay))
     if args.output:
         output = _path(args.output)
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     _print_json(result)
+
+
+def command_predict_photo(args: argparse.Namespace) -> None:
+    weights = _path(args.weights_dir)
+    checkpoints = [weights / name for name in ("stage1-locator.pt", "dial-crop.pt", "switch-crop.pt")]
+    for path in checkpoints:
+        if not path.is_file():
+            raise ValueError(f"Missing {path}. Download the three cnn-v1 weights and set --weights-dir.")
+    directory = _path(args.output_dir) if args.output_dir else None
+    if directory and directory.exists():
+        raise ValueError(f"Choose a new --output-dir. {directory} already exists.")
+
+    result, working, prediction = _predict_image(args.image, args.device, *checkpoints)
+    estimate = tone.estimate_from_result(args, result)
+    if directory:
+        directory.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=directory.parent) as staging:
+            folder = Path(staging)
+            for name, data in (("cnn.json", result), ("tone.json", estimate)):
+                (folder / name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            _write_overlay(working, prediction, folder / "overlay.jpg")
+            render_photo_report(working, prediction, estimate).save(folder / "prediction.png")
+            folder.rename(directory)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    print(tone.format_text(estimate))
+    if directory:
+        print(f"Saved predictions and images in {directory}")
 
 
 def command_train_stage2(args: argparse.Namespace) -> None:
@@ -360,6 +398,14 @@ def build_parser() -> argparse.ArgumentParser:
     predict.add_argument("--output")
     predict.add_argument("--overlay")
     predict.set_defaults(function=command_predict)
+
+    photo = subparsers.add_parser("predict-photo", help="read the controls and estimate frequency from a photo")
+    photo.add_argument("image")
+    photo.add_argument("--weights-dir", default=".", help="folder containing the three cnn-v1 checkpoints")
+    photo.add_argument("--device", default="cpu")
+    photo.add_argument("--output-dir", help="save predictions, overlay and visual report in a new folder")
+    tone.add_model_arguments(photo)
+    photo.set_defaults(function=command_predict_photo)
 
     train_s2 = subparsers.add_parser("train-stage2", help="train full-resolution Stage-2 pot and switch crop CNNs")
     train_s2.add_argument("--manifest", required=True)
