@@ -19,14 +19,17 @@ The [circuit notes](circuit-design.md#interpreting-the-simulation) describe mode
 
 ## Computer-vision evidence
 
-The [s01 package](../data/pilot-s01/README.md) includes 40 processed images,
-manual labels, and a relative-path manifest. All images are training data.
-The [experiment history](cv-experiments.md) records the reported 60-epoch result.
-Its checkpoint and reports are not published, so that result cannot be re-evaluated
-from this repository.
+The final two-stage pipeline, training settings, `s03` evaluation results,
+label-repeatability study, limitations, and JSON contract are documented in
+[computer-vision.md](computer-vision.md).
 
-The following steps inspect the included data and optionally train a new model.
-An independent capture session is needed to assess performance on new photographs.
+The trained weights (`stage1-locator.pt`, `dial-crop.pt`, `switch-crop.pt`,
+`SHA256SUMS`) and full three-session dataset (`oscillator-cv-dataset-v1.zip`,
+CC BY 4.0) are published on GitHub Release
+[`cnn-v1`](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1).
+A small `576 × 768` sample of session `s01` is also committed in Git at
+[`data/pilot-s01/`](../data/pilot-s01/README.md) so label overlays and unit
+tests run without downloading the archive.
 
 ### Environment
 
@@ -52,9 +55,8 @@ To update an existing copy, get the latest version (`git pull`, or download it
 again), then rerun the whole block in a new PowerShell window. Include the `$env:`
 lines so `uv` updates `.venv-cv` instead of creating a separate `.venv`.
 
-These examples use CPU and require no downloaded model. Choose a new run name
-each time; training refuses an existing output directory. Generated files under
-`runs/` and environment directories stay ignored by Git.
+All examples use CPU by default. Generated files under `runs/` and environment
+directories stay ignored by Git.
 
 ### Run the tests
 
@@ -62,43 +64,74 @@ each time; training refuses an existing output directory. Generated files under
 .\.venv-cv\Scripts\python.exe -m pytest
 ```
 
-The tests use small synthetic fixtures and the published s01 package. They run on
-CPU and do not train a full model.
+The 54 tests use synthetic fixtures, the committed `s01` sample, and the
+schema-v2 prediction fixtures in `tests/fixtures/predict/`. They run on CPU and
+do not train a full model.
 
-### Inspect the published labels
+### Verify and run the release models
+
+Download `stage1-locator.pt`, `dial-crop.pt`, `switch-crop.pt`, `SHA256SUMS`,
+and `oscillator-cv-dataset-v1.zip` from release `cnn-v1`. Verify the checkpoint
+checksums (see [computer-vision.md](computer-vision.md#release-assets-cnn-v1)),
+unzip the dataset to `<dataset_root>`, then evaluate on `s03`:
+
+```powershell
+.\.venv-cv\Scripts\python.exe -m oscillator_cv evaluate-stage2 `
+  --stage1-checkpoint stage1-locator.pt `
+  --pot-checkpoint dial-crop.pt `
+  --switch-checkpoint switch-crop.pt `
+  --manifest <dataset_root>\s03\manifest.json `
+  --annotations <dataset_root>\s03\labels.json `
+  --split test `
+  --output-dir runs\s03-eval
+```
+
+Expected headline metrics match [Evaluation results (`s03`)](computer-vision.md#evaluation-results-s03):
+`40/40` exact switch configurations, `40/40` dial angles within `10°`, median
+error `2.65°`, mean `3.93°`, max `9.25°`.
+
+To run inference on a single photo:
+
+```powershell
+.\.venv-cv\Scripts\python.exe -m oscillator_cv predict <dataset_root>\s03\originals\s03_p01_l0_r0_085.jpg `
+  --stage1-checkpoint stage1-locator.pt `
+  --pot-checkpoint dial-crop.pt `
+  --switch-checkpoint switch-crop.pt `
+  --output runs\predict-001\result.json `
+  --overlay runs\predict-001\overlay.jpg
+```
+
+The output matches the schema-v2 JSON contract documented in
+[computer-vision.md](computer-vision.md#predict-json-contract-schema-v2).
+
+To regenerate the label-repeatability summary:
+
+```powershell
+.\.venv-cv\Scripts\python.exe -m oscillator_cv label-repeat-report `
+  <dataset_root>\label-repeat\s03-label-repeat.json `
+  --evaluation runs\s03-eval\evaluation.json
+```
+
+To retrain all three checkpoints with the final settings and evaluate on `s03`
+(uses a new output directory; not verified bit-for-bit):
+
+```powershell
+.\.venv-cv\Scripts\python.exe scripts\reproduce_final_models.py `
+  --dataset-root <dataset_root> `
+  --output-dir runs\reproduce-001
+```
+
+### Inspect the committed `s01` sample
+
+No release download is needed to inspect the `576 × 768` `s01` sample in Git:
 
 ```powershell
 .\.venv-cv\Scripts\python.exe -m oscillator_cv preprocess-check data\pilot-s01\manifest.json --annotations data\pilot-s01\annotations.json --output-dir runs\public-overlays-001
 ```
 
 The command reports `"images": 40` and writes one `-overlay.jpg` per photo, plus
-`preprocess-report.json`, to `runs\public-overlays-001`. In each overlay, the yellow
-arrow is the board axis, the green circle is the potentiometer center, and the
-orange arrow points to the pointer tip; the top bar shows the label status and
-switch states. Full-resolution annotation zoom is unavailable because the original
-photographs are not part of the public dataset.
-
-### Optional training and evaluation
-
-```powershell
-.\.venv-cv\Scripts\python.exe -m oscillator_cv train --manifest data\pilot-s01\manifest.json --annotations data\pilot-s01\annotations.json --split train --epochs 10 --batch-size 4 --seed 11 --device cpu --output-dir runs\public-pilot-001
-if ($LASTEXITCODE -ne 0) { throw 'Training failed.' }
-.\.venv-cv\Scripts\python.exe -m oscillator_cv evaluate runs\public-pilot-001\checkpoint-epoch-0010.pt --manifest data\pilot-s01\manifest.json --annotations data\pilot-s01\annotations.json --split train --device cpu --output runs\public-pilot-001\training-evaluation.json
-```
-
-This produces a new ten-epoch checkpoint and training-set metrics; it does not
-reproduce the recorded 60-epoch result. The existing package has no validation
-or test split. Requesting either split will fail until additional sessions exist.
-
-To inspect one prediction from the new checkpoint:
-
-```powershell
-.\.venv-cv\Scripts\python.exe -m oscillator_cv predict data\pilot-s01\images\s01_p00_l0_r0_001.jpg --checkpoint runs\public-pilot-001\checkpoint-epoch-0010.pt --device cpu --output runs\public-pilot-001\prediction.json
-```
-
-Prediction JSON reports geometry and switch estimates. `accepted` remains `false`
-until held-out evaluation establishes confidence thresholds; predictions do not
-yet control LTspice.
-
-For new capture sessions, annotation, architecture, or the small-set diagnostic,
-see [architecture and development](computer-vision-plan.md).
+`preprocess-report.json`, to `runs\public-overlays-001`. In each overlay, the
+yellow arrow is the board axis, the green circle is the potentiometer center,
+and the orange arrow points to the pointer tip; the top bar shows the label
+status and switch states. Full-resolution originals are only in the release
+archive.

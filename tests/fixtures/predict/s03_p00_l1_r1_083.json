@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "image": "s03_p00_l1_r1_083.jpg",
+  "models": {
+    "stage1": {
+      "file": "stage1-locator.pt",
+      "sha256": "11b19afb4da0eade8a7a0e8c52c4c36fdc21fc4e0f36b11f7a2fee776ee71f59"
+    },
+    "dial": {
+      "file": "dial-crop.pt",
+      "sha256": "1902d7f6a5ab66f68dbaa46edbb403c2bc876028dd2d8883095c23d227c09989"
+    },
+    "switch": {
+      "file": "switch-crop.pt",
+      "sha256": "5656c78bcd115539da043942d8e9f6ded92c42b727ed73f06c02110fd2fc4a7c"
+    }
+  },
+  "board_rotation_deg": 0.08,
+  "potentiometer": {
+    "angle_deg": 46.58,
+    "angle_convention": "dial center to orange tip; degrees counterclockwise from board +x (power module at top), board rotation removed; range [0, 360)",
+    "center_xy": [
+      293.11,
+      263.64
+    ],
+    "tip_xy": [
+      302.4,
+      253.8
+    ],
+    "coordinate_space": "576x768 working image"
+  },
+  "switches": {
+    "left": {
+      "on": true,
+      "probability_on": 1.0
+    },
+    "right": {
+      "on": true,
+      "probability_on": 1.0
+    }
+  },
+  "input_conditions": "Whole board visible with a small margin, framed like the training photos; other framings are outside the trained range."
+}

@@ -7,23 +7,24 @@ import pytest
 from oscillator_cv.manifest import POT_TARGETS_DEG, capture_rows, read_dataset_manifest, validate_capture_plan, validate_dataset_manifest
 
 
-@pytest.mark.parametrize("session_count", [3, 6])
-def test_capture_plan_is_complete_and_grouped(session_count: int) -> None:
-    rows = capture_rows(session_count)
+def test_capture_plan_is_complete_and_grouped() -> None:
+    rows = capture_rows()
     validate_capture_plan(rows)
-    assert len(rows) == session_count * 40
+    assert len(rows) == 120
     assert tuple(sorted({row["pot_target_deg"] for row in rows})) == POT_TARGETS_DEG
-    assert {row["session_id"] for row in rows} == {f"s{i:02d}" for i in range(1, session_count + 1)}
+    assert {row["session_id"] for row in rows} == {"s01", "s02", "s03"}
+    assert {row["split"] for row in rows if row["session_id"] == "s01"} == {"train"}
     assert {row["split"] for row in rows if row["session_id"] == "s02"} == {"validation"}
     assert {row["split"] for row in rows if row["session_id"] == "s03"} == {"test"}
-    assert sum(row["split"] == "train" for row in rows) == (session_count - 2) * 40
+    assert sum(row["split"] == "train" for row in rows) == 40
+    assert sum(row["split"] == "validation" for row in rows) == 40
     assert sum(row["split"] == "test" for row in rows) == 40
 
 
-def test_expansion_preserves_pilot_ids_and_splits() -> None:
-    assert capture_rows(6)[:120] == capture_rows(3)
-    with pytest.raises(ValueError, match="3 or 6"):
-        capture_rows(4)
+@pytest.mark.parametrize("session_count", [4, 6])
+def test_capture_plan_rejects_other_session_counts(session_count: int) -> None:
+    with pytest.raises(ValueError, match="3 sessions"):
+        capture_rows(session_count)
 
 
 @pytest.mark.parametrize("split", ["test", "unknown"])

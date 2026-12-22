@@ -91,3 +91,59 @@ def test_evaluation_reports_undefined_angles_instead_of_hiding_them() -> None:
     assert metrics["pot_angle_mae_deg"] is None
     assert metrics["pot_angle_valid_images"] == 0
     assert metrics["pot_angle_undefined_images"] == 2
+
+
+def test_affine_augmentation_keeps_image_and_keypoints_aligned(tmp_path) -> None:
+    import json
+    import numpy as np
+    from PIL import Image
+    from oscillator_cv.dataset import AnnotatedImageDataset, apply_affine_and_points
+    from oscillator_cv.geometry import make_letterbox_transform
+
+    rgb = np.zeros((128, 96, 3), dtype=np.uint8)
+    rgb[40, 30] = [255, 255, 255]
+    points = {
+        "axis_tail": (48.0, 100.0),
+        "axis_head": (48.0, 28.0),
+        "pot_center": (30.0, 40.0),
+        "pot_tip": (38.0, 32.0),
+    }
+    warped, transformed = apply_affine_and_points(rgb, points, angle_deg=7.5, scale=0.88, dx=11.0, dy=-9.0, border_value=(40, 40, 40))
+    px, py = transformed["pot_center"]
+    peak_y, peak_x = np.unravel_index(warped.mean(axis=2).argmax(), warped.shape[:2])
+    assert abs(peak_x - px) <= 1.0
+    assert abs(peak_y - py) <= 1.0
+
+    img_path = tmp_path / "sample.jpg"
+    Image.new("RGB", (96, 128), (120, 120, 120)).save(img_path)
+    manifest_path = tmp_path / "manifest.json"
+    ann_path = tmp_path / "annotations.json"
+    transform = make_letterbox_transform(96, 128, 96, 128)
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "images": [
+                    {
+                        "image_id": "img1",
+                        "split": "train",
+                        "source_path": str(img_path),
+                        "working_path": str(img_path),
+                        "working_width": 96,
+                        "working_height": 128,
+                        "transform": transform.to_dict(),
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    ann_path.write_text(json.dumps({"schema_version": 1, "annotations": [{"image_id": "img1", "status": "valid", "s_left_on": 1, "s_right_on": 0, **{k: list(v) for k, v in points.items()}}]}), encoding="utf-8")
+
+    ds = AnnotatedImageDataset(manifest_path, ann_path, split="train", augment=True, augment_seed=5)
+    tensor_a, target_a, _ = ds[0]
+    tensor_b, target_b, _ = ds[0]
+    assert tensor_a.shape == (3, 128, 96)
+    assert not torch.allclose(tensor_a, tensor_b)
+    assert torch.all(target_a["heatmaps"].flatten(1).sum(dim=1) > 0)
+    assert torch.all(target_b["heatmaps"].flatten(1).sum(dim=1) > 0)

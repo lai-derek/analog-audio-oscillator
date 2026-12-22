@@ -31,7 +31,9 @@ def import_scripted_annotations(manifest_path: Path, output_path: Path, script_p
     return {"annotations_written": len(incoming), "output": str(output_path)}
 
 
-def annotate_interactive(manifest_path: Path, output_path: Path, review_pot: bool = False) -> dict[str, Any]:
+def annotate_interactive(
+    manifest_path: Path, output_path: Path, review_pot: bool = False
+) -> dict[str, Any]:
     """OpenCV click-and-key interface.
 
     Click axis tail, axis head, then near the dial to open an original-resolution
@@ -57,7 +59,11 @@ def annotate_interactive(manifest_path: Path, output_path: Path, review_pot: boo
         original = load_board_portrait_rgb(Path(record["source_path"]))
         working_transform = LetterboxTransform(**record["transform"])
         points: list[tuple[float, float]] = []
-        states: dict[str, Any] = {"s_left_on": None, "s_right_on": None, "status": "valid"}
+        states: dict[str, Any] = {
+            "s_left_on": int(record["s_left_on"]) if record.get("s_left_on") is not None else None,
+            "s_right_on": int(record["s_right_on"]) if record.get("s_right_on") is not None else None,
+            "status": "valid",
+        }
         zoom: PotZoomView | None = None
         cursor: tuple[int, int] | None = None
         if review_pot and previous is not None:

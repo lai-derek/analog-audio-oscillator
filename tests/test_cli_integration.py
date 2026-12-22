@@ -25,8 +25,6 @@ def test_every_cli_command(tmp_path: Path) -> None:
     capture = run_cli(tmp_path, "capture-plan", "--output", str(plan))
     assert capture["images"] == 120
     assert capture["sessions"] == 3
-    expanded = run_cli(tmp_path, "capture-plan", "--sessions", "6", "--output", str(tmp_path / "expanded.csv"))
-    assert expanded["images"] == 240
 
     originals = tmp_path / "originals"
     originals.mkdir()
@@ -152,17 +150,44 @@ def test_every_cli_command(tmp_path: Path) -> None:
         "23",
     )
     assert evaluation["images"] == 4
+    from oscillator_cv.stage2 import PotCropCNN, SwitchCropCNN
+
+    pot_model = PotCropCNN(base_channels=2, crop_size=32)
+    pot_checkpoint = tmp_path / "pot-crop-final.pt"
+    torch.save(
+        {"format_version": 1, "base_channels": 2, "crop_size": 32, "model_state": pot_model.state_dict()},
+        pot_checkpoint,
+    )
+    sw_model = SwitchCropCNN(base_channels=2, crop_size=32)
+    sw_checkpoint = tmp_path / "switch-crop-final.pt"
+    torch.save(
+        {"format_version": 1, "base_channels": 2, "crop_size": 32, "model_state": sw_model.state_dict()},
+        sw_checkpoint,
+    )
+
     prediction_path = tmp_path / "prediction.json"
+    overlay_path = tmp_path / "overlay.jpg"
     prediction = run_cli(
         tmp_path,
         "predict",
         str(source),
-        "--checkpoint",
+        "--stage1-checkpoint",
         str(resumed_checkpoint),
+        "--pot-checkpoint",
+        str(pot_checkpoint),
+        "--switch-checkpoint",
+        str(sw_checkpoint),
         "--output",
         str(prediction_path),
+        "--overlay",
+        str(overlay_path),
     )
-    assert prediction["schema_version"] == 1
-    assert prediction["accepted"] is False
-    assert set(prediction["prediction"]) == {"board_orientation", "switches", "potentiometer"}
+    assert prediction["schema_version"] == 2
+    assert prediction["image"] == str(source)
+    assert set(prediction["models"]) == {"stage1", "dial", "switch"}
+    assert set(prediction["potentiometer"]) == {
+        "angle_deg", "angle_convention", "center_xy", "tip_xy", "coordinate_space"
+    }
+    assert set(prediction["switches"]) == {"left", "right"}
     assert json.loads(prediction_path.read_text(encoding="utf-8")) == prediction
+    assert overlay_path.is_file()
