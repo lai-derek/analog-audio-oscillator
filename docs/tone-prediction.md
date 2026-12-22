@@ -13,7 +13,26 @@ is provisional, and the frequency estimates still need validation against
 the powered circuit. Running a prediction requires only the table and the
 control readings. LTspice is needed to regenerate the reference table.
 
-## Running it
+## From a photo
+
+After [environment setup](verification.md#environment), download the [three CNN checkpoints](computer-vision.md#release-assets-cnn-v1) into the current directory. Run this command on an overhead photo of the same board.
+
+```powershell
+.\.venv-cv\Scripts\python.exe -m oscillator_cv predict-photo photo.jpg --output-dir runs/example
+```
+
+Use `--weights-dir PATH` if the checkpoints are in a different directory. The command accepts the same device selection as `predict` and the same table, calibration, model and correction options as `predict-tone`.
+
+Omit `--output-dir` for console output only. With a new output directory, the command also saves the following files.
+
+| File | Contents |
+|---|---|
+| `prediction.png` | Stage 1 crop locations, the three Stage 2 input patches, predicted controls and circuit estimates |
+| `overlay.jpg` | Dial direction and switch probabilities on the working image |
+| `cnn.json` | Schema-v2 control readings for reuse with `predict-tone` |
+| `tone.json` | Frequency and resistance ranges, assumptions and warnings |
+
+## From a saved prediction
 
 ```powershell
 .\.venv-cv\Scripts\python.exe -m oscillator_cv predict-tone result.json

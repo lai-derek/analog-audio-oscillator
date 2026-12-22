@@ -523,6 +523,7 @@ def run_pipeline(
         sw_probs: list[float] = []
         sw_states: list[int] = []
         sw_windows: list[CropWindow] = []
+        sw_patches = []
         for offset in (LEFT_SWITCH_OFFSET, RIGHT_SWITCH_OFFSET):
             dx, dy = rotate_board_offset(offset, s1_rot)
             sw_patch, sw_win = extract_fullres_crop(
@@ -541,6 +542,7 @@ def run_pipeline(
             sw_probs.append(prob)
             sw_states.append(int(prob >= 0.5))
             sw_windows.append(sw_win)
+            sw_patches.append(sw_patch)
 
     return {
         "board_rotation_deg": s1_rot,
@@ -551,6 +553,8 @@ def run_pipeline(
         "switch_states": sw_states,
         "pot_window": pot_win,
         "switch_windows": sw_windows,
+        "pot_patch": pot_patch,
+        "switch_patches": sw_patches,
     }
 
 

@@ -467,16 +467,20 @@ def format_text(prediction: dict[str, Any]) -> str:
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("result_json", help="output of `oscillator-cv predict` (schema v2)")
+    add_model_arguments(parser)
+    parser.add_argument("--json", dest="json_output",
+                        help="also write the full prediction as JSON to this path ('-' for stdout only)")
+
+
+def add_model_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--table", help="frequency table CSV (default: first found in data/tone/)")
     parser.add_argument("--calibration", default=str(DEFAULT_CALIBRATION), help="angle calibration JSON")
     parser.add_argument("--model", default=str(DEFAULT_MODEL), help="tone model settings JSON")
     parser.add_argument("--correction", type=float,
                         help="override the frequency correction factor from the settings file")
-    parser.add_argument("--json", dest="json_output",
-                        help="also write the full prediction as JSON to this path ('-' for stdout only)")
 
 
-def run(args: argparse.Namespace) -> dict[str, Any]:
+def estimate_from_result(args: argparse.Namespace, result: dict[str, Any]) -> dict[str, Any]:
     model = ToneModel.load(Path(args.model))
     if args.correction is not None:
         if not args.correction > 0:
@@ -485,8 +489,12 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     calibration = PotCalibration.load(Path(args.calibration))
     table_path = Path(args.table) if args.table else find_default_table(model, Path(args.model).parent)
     table = FrequencyTable.load(table_path)
+    return predict_tone(result, calibration, table, model)
+
+
+def run(args: argparse.Namespace) -> dict[str, Any]:
     result = json.loads(Path(args.result_json).read_text(encoding="utf-8"))
-    prediction = predict_tone(result, calibration, table, model)
+    prediction = estimate_from_result(args, result)
     if args.json_output == "-":
         print(json.dumps(prediction, indent=2, ensure_ascii=False))
     else:

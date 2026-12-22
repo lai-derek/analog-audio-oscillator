@@ -46,35 +46,19 @@ The evaluation session also informed the selection of the final training setting
 
 ## Frequency Prediction
 
-The software converts the observed control settings into electrical parameters and estimates the resulting oscillation frequency.
+![Stage 1 locates the dial and switch regions on the board. Stage 2 reads 66.2 degrees and both switches OFF. The LTspice model estimates 645 Hz with a range of 545 to 759 Hz.](docs/photo-to-tone.png)
 
-    Circuit photograph
-            ↓
-    CNN control recognition
-            ↓
-    Potentiometer angle and switch states
-            ↓
-    Estimated resistance and timing capacitance
-            ↓
-    Interpolation across simulated circuit configurations
-            ↓
-    Predicted frequency and uncertainty range
+The dial angle gives an estimated resistance using five calibration readings. The switch states select a curve from an LTspice sweep of 50 resistance values across four switch configurations. The range accounts for angle uncertainty, capacitor tolerances, and the unverified switch wiring. Bench validation is pending.
 
-The frequency model uses a provisional calibration based on five resistance measurements and a precomputed LTspice sweep covering 50 resistance values across all four switch configurations. Predicted ranges account for angular uncertainty, capacitor tolerances, and the unverified switch-to-capacitor mapping.
+### Try a photo
 
-### Example prediction
+After [setup](docs/verification.md#environment), put the [three `.pt` weights](https://github.com/lai-derek/analog-audio-oscillator/releases/tag/cnn-v1) in the repository root. Use an overhead photo of this circuit with the power module at the top and the whole board in frame.
 
-| Parameter | Value |
-|---|---:|
-| Left switch | OFF |
-| Right switch | OFF |
-| Potentiometer angle | 66.2° |
-| Estimated resistance | 0.35 kΩ |
-| Resistance range | 0–0.83 kΩ |
-| Predicted frequency | 645 Hz |
-| Predicted frequency range | 545–759 Hz |
+```powershell
+.\.venv-cv\Scripts\python.exe -m oscillator_cv predict-photo photo.jpg --output-dir runs/example
+```
 
-The frequency range is a simulation estimate. Bench measurements are pending.
+The command prints the control readings and estimated frequency. Open `runs/example/prediction.png` to see both stages. To reproduce the example above, use `s03/originals/s03_p01_l0_r0_085.jpg` from the release archive.
 
 [Frequency prediction](docs/tone-prediction.md) · [Component specifications and measurements](hardware/parts-and-measurements.md) · [Potentiometer calibration](data/calibration/potentiometer/README.md)
 

@@ -202,3 +202,32 @@ def test_predict_cli_schema_and_overlay(tmp_path: Path, monkeypatch, capsys) -> 
     ov = draw_pipeline_overlay(blank, pred)
     assert np.all(blank == 0)
     assert ov.shape == blank.shape and np.any(ov != 0)
+
+
+def test_predict_photo_matches_separate_commands(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    names = ("stage1-locator.pt", "dial-crop.pt", "switch-crop.pt")
+    for path, name in zip(_save_tiny_pipeline_checkpoints(weights), names, strict=True):
+        path.rename(weights / name)
+    Image.new("RGB", (600, 800), (220, 220, 210)).save("board.jpg")
+    cli_main(["predict", "board.jpg", "--stage1-checkpoint", "weights/stage1-locator.pt",
+              "--pot-checkpoint", "weights/dial-crop.pt", "--switch-checkpoint", "weights/switch-crop.pt",
+              "--output", "controls.json"])
+    expected_cnn = json.loads(capsys.readouterr().out)
+    cli_main(["predict-tone", "controls.json", "--json", "-"])
+    expected_tone = json.loads(capsys.readouterr().out)
+
+    command = ["predict-photo", "board.jpg", "--weights-dir", "weights", "--output-dir", "results"]
+    cli_main(command)
+    assert expected_tone["summary"] in capsys.readouterr().out
+    assert json.loads(Path("results/cnn.json").read_text()) == expected_cnn
+    assert json.loads(Path("results/tone.json").read_text()) == expected_tone
+    for name in ("overlay.jpg", "prediction.png"):
+        with Image.open(Path("results") / name) as image:
+            image.verify()
+    with pytest.raises(SystemExit) as stopped:
+        cli_main(command)
+    assert stopped.value.code == 2
+    assert "already exists" in capsys.readouterr().err
