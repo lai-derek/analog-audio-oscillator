@@ -25,6 +25,7 @@ from oscillator_cv.stage2 import (
     train_stage2_models,
 )
 from oscillator_cv.training import evaluate_model, load_checkpoint, train_model
+from oscillator_cv import tone
 
 
 ANGLE_CONVENTION = (
@@ -276,6 +277,12 @@ def _add_dataset_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--seed", type=int, default=11, help="training RNG and synthetic fixture seed (default: 11)")
 
 
+def command_predict_tone(args: argparse.Namespace) -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    tone.run(args)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="oscillator-cv")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -380,6 +387,12 @@ def build_parser() -> argparse.ArgumentParser:
     eval_s2.add_argument("--device", default="cpu")
     eval_s2.add_argument("--output-dir")
     eval_s2.set_defaults(function=command_evaluate_stage2)
+
+    predict_tone = subparsers.add_parser(
+        "predict-tone", help="predict the oscillator frequency range from one predict result JSON"
+    )
+    tone.add_arguments(predict_tone)
+    predict_tone.set_defaults(function=command_predict_tone)
     return parser
 
 
@@ -388,6 +401,6 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     try:
         args.function(args)
-    except (ValueError, OSError, FileExistsError) as error:
+    except (ValueError, OSError, FileExistsError, KeyError) as error:
         print(f"error: {error}", file=sys.stderr)
         raise SystemExit(2) from error

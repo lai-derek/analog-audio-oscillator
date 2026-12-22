@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 oscillator-cv = "oscillator_cv.cli:main"
+predict-tone = "oscillator_cv.tone:main"
 
 [dependency-groups]
 dev = [
