@@ -1,0 +1,25 @@
+{
+  "description": "Settings for oscillator_cv.tone (predict-tone). Edit the values here rather than in code.",
+  "angle_uncertainty_deg": {
+    "bound": 10.0,
+    "bound_note": "All 40 s03 photos were within 10 degrees (max error 9.25).",
+    "typical": 4.0,
+    "typical_note": "About the s03 mean absolute error (3.93); median was 2.65.",
+    "add_calibration_convention_offset": true
+  },
+  "capacitor_tolerance": 0.10,
+  "capacitor_tolerance_note": "104K ceramics, +/-10% (datasheet, untested). Applied by scaling all 100 nF timing capacitors together, so f moves by 1/(1 +/- tol); the sweep's --checks corners measure how well that rule holds.",
+  "frequency_correction_factor": 1.0,
+  "frequency_correction_note": "Multiplies every predicted frequency. Leave at 1.0 until a powered measurement exists; then set it to measured / predicted for a known setting.",
+  "switch_mapping": {
+    "left": "Cadd1",
+    "right": "Cadd2",
+    "verified": false,
+    "note": "Which slide switch connects C4 (Cadd1) vs C5 (Cadd2) has not been checked. While unverified, a one-switch-ON result covers both assignments."
+  },
+  "tables": [
+    "frequency-table-ltspice.csv",
+    "frequency-table-ngspice.csv"
+  ],
+  "tables_note": "Searched in this order in the folder that holds this file; the first that exists is used unless --table is given."
+}

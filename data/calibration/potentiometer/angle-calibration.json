@@ -1,0 +1,30 @@
+{
+  "description": "Dial angle -> potentiometer resistance Rp (top pin at +5 V to wiper at node T) for the 3386P-1-103T timing pot. Loaded by oscillator_cv.tone; replace this file when better calibration data exists.",
+  "provisional": true,
+  "provisional_reason": "Angles were measured by hand from the close-up calibration photos (slit far end to orange tip), not by the CNN; the photos are outside the CNN's trained framing.",
+  "angle_convention": "degrees counterclockwise from board +x, [0, 360); resistance rises counterclockwise",
+  "convention_offset_deg": 3.0,
+  "convention_offset_note": "The hand angles run from the slit's far end to the orange tip; the CNN measures from the dial center. The two differ by up to about 3 degrees; this is added on top of the CNN error.",
+  "points": [
+    {"photo": "IMG_3784", "angle_deg": 30.9, "resistance_ohm": 1, "used_in_fit": false, "note": "low end stop (dead zone)"},
+    {"photo": "IMG_3785", "angle_deg": 90.8, "resistance_ohm": 1220, "used_in_fit": true},
+    {"photo": "IMG_3786", "angle_deg": 184.9, "resistance_ohm": 4750, "used_in_fit": true},
+    {"photo": "IMG_3787", "angle_deg": 266.3, "resistance_ohm": 7620, "used_in_fit": true},
+    {"photo": "IMG_3788", "angle_deg": 330.7, "resistance_ohm": 9450, "used_in_fit": false, "note": "high end stop (dead zone)"}
+  ],
+  "method": "linear",
+  "linear_fit": {
+    "slope_ohm_per_deg": 36.50,
+    "intercept_ohm": -2064.0,
+    "note": "R = slope * angle + intercept through the middle three points (least squares gives 36.494 and -2063.3; rounded values used)"
+  },
+  "clamp_ohm": [0.0, 9450.0],
+  "electrical_travel_deg": [56.5, 315.5],
+  "dead_zones_deg": {
+    "low": {"from": 30.9, "to": 56.5, "resistance_ohm": 0.0},
+    "high": {"from": 315.5, "to": 330.7, "resistance_ohm": 9450.0}
+  },
+  "end_stops_deg": {"low": 30.9, "high": 330.7},
+  "wrap_cut_deg": 0.8,
+  "wrap_cut_note": "Midpoint of the unreachable gap between the high stop (330.7) and the low stop (30.9 + 360). Angles are unwrapped into [wrap_cut, wrap_cut + 360) so an angle just past 0 counts as near the high stop."
+}
