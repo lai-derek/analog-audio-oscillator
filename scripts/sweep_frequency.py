@@ -46,6 +46,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import io
 import json
 import re
 import shutil
@@ -417,16 +419,18 @@ def main(argv: list[str] | None = None) -> None:
             print(f"[{len(rows):3d}/{total}] Rp={rp:7.1f} left={s_left} right={s_right} -> {freq:9.3f} Hz",
                   file=sys.stderr)
 
-    with output.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(["Rp", "s_left", "s_right", "freq_hz"])
-        for row in rows:
-            writer.writerow([f"{row['Rp']:.1f}", row["s_left"], row["s_right"], f"{row['freq_hz']:.4f}"])
+    csv_buffer = io.StringIO()
+    writer = csv.writer(csv_buffer, lineterminator="\n")
+    writer.writerow(["Rp", "s_left", "s_right", "freq_hz"])
+    for row in rows:
+        writer.writerow([f"{row['Rp']:.1f}", row["s_left"], row["s_right"], f"{row['freq_hz']:.4f}"])
+    csv_bytes = csv_buffer.getvalue().encode("utf-8")
 
     by_combo = {combo: [r["freq_hz"] for r in rows if (r["s_left"], r["s_right"]) == combo] for combo in COMBOS}
     swap_diffs = [abs(a - b) / ((a + b) / 2) for a, b in zip(by_combo[(1, 0)], by_combo[(0, 1)])]
     metadata = {
         "table": output.name,
+        "csv_sha256": hashlib.sha256(csv_bytes).hexdigest(),
         "simulator": backend.name,
         "simulator_version": backend.version(),
         "provisional": backend.name != "ltspice",
@@ -454,7 +458,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.checks:
         metadata["checks"] = run_checks(backend, base_asc)
 
-    output.with_suffix(".json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    sidecar = output.with_suffix(".json")
+    with tempfile.TemporaryDirectory(prefix=".tone-table-", dir=output.parent) as staging:
+        staged_csv = Path(staging) / "table.csv"
+        staged_json = Path(staging) / "table.json"
+        staged_csv.write_bytes(csv_bytes)
+        staged_json.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+        staged_csv.replace(output)
+        staged_json.replace(sidecar)
     print(f"wrote {output} and {output.with_suffix('.json')}", file=sys.stderr)
     print(f"swap check: max |f(L1,R0) - f(L0,R1)| / f = {max(swap_diffs):.4%}", file=sys.stderr)
     if temp:

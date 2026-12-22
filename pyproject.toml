@@ -27,6 +27,12 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/oscillator_cv"]
 
+[tool.hatch.build.targets.wheel.force-include]
+"data/calibration/potentiometer/angle-calibration.json" = "oscillator_cv/_tone_data/calibration/potentiometer/angle-calibration.json"
+"data/tone/tone-model.json" = "oscillator_cv/_tone_data/tone/tone-model.json"
+"data/tone/frequency-table-ngspice.csv" = "oscillator_cv/_tone_data/tone/frequency-table-ngspice.csv"
+"data/tone/frequency-table-ngspice.json" = "oscillator_cv/_tone_data/tone/frequency-table-ngspice.json"
+
 [tool.pytest.ini_options]
 addopts = "-ra"
 testpaths = ["tests"]

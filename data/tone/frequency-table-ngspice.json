@@ -1,5 +1,6 @@
 {
   "table": "frequency-table-ngspice.csv",
+  "csv_sha256": "b723b180da3b924285de0db73f5f75825c2955062dc87bd5e6c81ff98da08589",
   "simulator": "ngspice",
   "simulator_version": "ngspice-42 : Circuit level simulation program",
   "provisional": true,

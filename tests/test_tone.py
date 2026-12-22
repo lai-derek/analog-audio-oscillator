@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import subprocess
 import sys
@@ -90,6 +91,7 @@ def _write_table(path: Path, rows: list[tuple[float, int, int, float]], metadata
         writer.writerow(["Rp", "s_left", "s_right", "freq_hz"])
         writer.writerows(rows)
     if metadata is not None:
+        metadata = {**metadata, "csv_sha256": hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest()}
         path.with_suffix(".json").write_text(json.dumps(metadata), encoding="utf-8")
     return path
 
@@ -129,6 +131,16 @@ def test_table_requires_columns(tmp_path: Path) -> None:
         tone.FrequencyTable.load(path)
 
 
+def test_replaced_csv_cannot_use_stale_metadata(tmp_path: Path) -> None:
+    path = _write_table(tmp_path / "table.csv", [(1, 0, 0, 600)], {"simulator": "ltspice", "provisional": False})
+    assert not tone.FrequencyTable.load(path).provisional
+    _write_table(path, [(1, 0, 0, 500)])
+    with pytest.raises(ValueError, match="table and metadata do not match"):
+        tone.FrequencyTable.load(path)
+    path.with_suffix(".json").write_text('{"simulator":"ltspice","provisional":false}', encoding="utf-8")
+    assert tone.FrequencyTable.load(path).provisional
+
+
 def test_predict_ranges_and_mapping(calibration: tone.PotCalibration, synthetic_table: tone.FrequencyTable) -> None:
     model = tone.ToneModel()
     result = json.loads(FIXTURES[0].read_text(encoding="utf-8"))
@@ -163,6 +175,21 @@ def test_null_angle_is_an_error(calibration, synthetic_table) -> None:
     result = json.loads(FIXTURES[0].read_text(encoding="utf-8"))
     result["potentiometer"]["angle_deg"] = None
     with pytest.raises(ValueError):
+        tone.predict_tone(result, calibration, synthetic_table, tone.ToneModel())
+
+
+@pytest.mark.parametrize("angle", ["NaN", float("nan"), float("inf"), True])
+def test_invalid_angle_is_an_error(calibration, synthetic_table, angle) -> None:
+    result = json.loads(FIXTURES[0].read_text(encoding="utf-8"))
+    result["potentiometer"]["angle_deg"] = angle
+    with pytest.raises(ValueError, match="finite JSON number"):
+        tone.predict_tone(result, calibration, synthetic_table, tone.ToneModel())
+
+
+def test_string_false_cannot_enable_switch(calibration, synthetic_table) -> None:
+    result = json.loads(FIXTURES[0].read_text(encoding="utf-8"))
+    result["switches"]["left"]["on"] = "false"
+    with pytest.raises(ValueError, match="switches.left.on must be a JSON boolean"):
         tone.predict_tone(result, calibration, synthetic_table, tone.ToneModel())
 
 
@@ -205,12 +232,44 @@ def test_cli_subcommand_json_stdout() -> None:
     assert prediction["summary"].startswith("left ")
 
 
-def test_sweep_script_netlist_and_parsing() -> None:
+@pytest.fixture()
+def sweep_module():
     sys.path.insert(0, str(ROOT / "scripts"))
     try:
         import sweep_frequency as sweep
     finally:
         sys.path.pop(0)
+    return sweep
+
+
+def test_failed_sweep_checks_preserve_existing_table(sweep_module, tmp_path, monkeypatch) -> None:
+    class Backend:
+        name = "ltspice"
+
+        def __init__(self, work_dir, exe):
+            pass
+
+        def version(self):
+            return "test"
+
+        def period(self, asc_text, run_name):
+            return 0.025
+
+    def fail_checks(*_):
+        raise RuntimeError("tolerance checks failed")
+
+    monkeypatch.setattr(sweep_module, "LtspiceBackend", Backend)
+    monkeypatch.setattr(sweep_module, "run_checks", fail_checks)
+    path = _write_table(tmp_path / "table.csv", [(1, 0, 0, 600)], {"simulator": "ngspice"})
+    with pytest.raises(RuntimeError, match="tolerance checks failed"):
+        sweep_module.main(["--simulator", "ltspice", "--steps", "2", "--output", str(path), "--checks"])
+    table = tone.FrequencyTable.load(path)
+    assert table.simulator == "ngspice"
+    assert table.frequency((0, 0), 1) == 600
+
+
+def test_sweep_script_netlist_and_parsing(sweep_module) -> None:
+    sweep = sweep_module
     base = sweep.read_asc(sweep.DEFAULT_SCHEMATIC)
     variant = sweep.build_variant(base, "ngspice", 4725.0, 1, 0)
     assert "PULSE" not in variant and "VBTN BTN 0 0" in variant

@@ -22,6 +22,11 @@ are measured and which are assumed.
 
 `result.json` is the output of `oscillator-cv predict` (schema v2, see
 [computer-vision.md](computer-vision.md#predict-json-contract-schema-v2)).
+The dial angle must be a finite JSON number, and each switch state must be a
+JSON boolean. An installed wheel includes the default model, calibration and
+provisional ngspice table. In a source checkout, the defaults come from
+`data/`.
+
 Options:
 
 | Option | Default | Purpose |
@@ -31,6 +36,11 @@ Options:
 | `--model JSON` | `data/tone/tone-model.json` | uncertainties, tolerances, switch mapping, correction factor |
 | `--correction F` | value in the model file (`1.0`) | override the frequency correction factor |
 | `--json PATH` | none | also write the full prediction as JSON (`-` prints only JSON) |
+
+Sweep metadata records a SHA-256 digest of its CSV with LF line endings.
+If the digest disagrees, the predictor rejects the table and metadata pair.
+A custom CSV with missing or older, unhashed metadata is treated as a
+provisional table from an unknown simulator.
 
 The module (`src/oscillator_cv/tone.py`) uses only the standard library and
 does not import the CNN code.

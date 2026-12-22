@@ -23,6 +23,8 @@ from __future__ import annotations
 import argparse
 import bisect
 import csv
+import hashlib
+import io
 import json
 import math
 import sys
@@ -30,10 +32,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CALIBRATION = REPO_ROOT / "data" / "calibration" / "potentiometer" / "angle-calibration.json"
-DEFAULT_MODEL = REPO_ROOT / "data" / "tone" / "tone-model.json"
-DEFAULT_TABLE_DIR = REPO_ROOT / "data" / "tone"
+CHECKOUT_DATA = Path(__file__).resolve().parents[2] / "data"
+DATA_DIR = (CHECKOUT_DATA if (CHECKOUT_DATA / "tone" / "tone-model.json").is_file()
+            else Path(__file__).resolve().parent / "_tone_data")
+DEFAULT_CALIBRATION = DATA_DIR / "calibration" / "potentiometer" / "angle-calibration.json"
+DEFAULT_MODEL = DATA_DIR / "tone" / "tone-model.json"
+DEFAULT_TABLE_DIR = DATA_DIR / "tone"
 
 ARC_STEP_DEG = 0.05
 TABLE_SPAN_SLACK_OHM = 5.0
@@ -161,7 +165,8 @@ class FrequencyTable:
     def load(cls, path: Path) -> "FrequencyTable":
         path = Path(path)
         rows: dict[tuple[int, int], list[tuple[float, float]]] = {}
-        with path.open(newline="", encoding="utf-8") as handle:
+        csv_text = path.read_text(encoding="utf-8")
+        with io.StringIO(csv_text) as handle:
             reader = csv.DictReader(handle)
             required = {"Rp", "s_left", "s_right", "freq_hz"}
             if not reader.fieldnames or not required <= {name.strip() for name in reader.fieldnames}:
@@ -177,7 +182,12 @@ class FrequencyTable:
         metadata = {}
         sidecar = path.with_suffix(".json")
         if sidecar.exists():
-            metadata = json.loads(sidecar.read_text(encoding="utf-8"))
+            candidate = json.loads(sidecar.read_text(encoding="utf-8"))
+            digest = candidate.get("csv_sha256")
+            if digest is not None:
+                if digest != hashlib.sha256(csv_text.encode("utf-8")).hexdigest():
+                    raise ValueError(f"frequency table and metadata do not match: {path} and {sidecar}")
+                metadata = candidate
         return cls(curves=curves, metadata=metadata, source=str(path))
 
     def _curve(self, combo: tuple[int, int]) -> tuple[list[float], list[float]]:
@@ -275,15 +285,30 @@ def _state(on: bool) -> str:
 def predict_tone(result: dict[str, Any], calibration: PotCalibration, table: FrequencyTable,
                  model: ToneModel) -> dict[str, Any]:
     """Turn one ``predict`` result (schema v2) into an Rp and frequency estimate."""
+    if not isinstance(result, dict):
+        raise ValueError("predict result must be a JSON object")
     if result.get("schema_version") != 2:
         raise ValueError(f"expected predict schema_version 2, got {result.get('schema_version')!r}")
-    angle = result.get("potentiometer", {}).get("angle_deg")
-    if angle is None:
-        raise ValueError("predict result has no dial angle (angle_deg is null)")
-    angle = float(angle) % 360.0
-    switches = result.get("switches", {})
-    left_on = bool(switches["left"]["on"])
-    right_on = bool(switches["right"]["on"])
+    potentiometer = result.get("potentiometer")
+    angle = potentiometer.get("angle_deg") if isinstance(potentiometer, dict) else None
+    # The producer emits a JSON number in [0, 360). Normalize finite angles
+    # from callers that use an equivalent signed or unwrapped convention.
+    try:
+        valid_angle = type(angle) in (int, float) and math.isfinite(angle)
+    except OverflowError:
+        valid_angle = False
+    if not valid_angle:
+        raise ValueError("potentiometer.angle_deg must be a finite JSON number")
+    angle %= 360.0
+    switches = result.get("switches")
+    if not isinstance(switches, dict):
+        raise ValueError("switches must be a JSON object")
+    for side in ("left", "right"):
+        entry = switches.get(side)
+        if not isinstance(entry, dict) or not isinstance(entry.get("on"), bool):
+            raise ValueError(f"switches.{side}.on must be a JSON boolean")
+    left_on = switches["left"]["on"]
+    right_on = switches["right"]["on"]
 
     offset = calibration.convention_offset_deg if model.add_convention_offset else 0.0
     half_typical = model.typical_deg + offset
